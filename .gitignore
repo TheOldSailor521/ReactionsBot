@@ -1,0 +1,14 @@
+# dotenv
+.env
+
+# gradle
+/build/
+/.gradle/
+/out/
+gradle.properties
+
+# intellij
+/.idea/
+*.iml
+*.ipr
+*.iws
