@@ -6,10 +6,12 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 
 public class SettingsManager {
@@ -23,29 +25,26 @@ public class SettingsManager {
         this.settings = new HashMap<>();
 
         try {
-            JSONObject loadedSetting = new JSONObject(new String(Files.readAllBytes(Path.of(SETTINGS_FILE))));
+            JSONObject loadedSetting = new JSONObject(new String(Files.readAllBytes(Paths.get(SETTINGS_FILE))));
 
             loadedSetting.keySet().forEach(id -> {
                 JSONObject o = loadedSetting.getJSONObject(id);
 
-                settings.put(Long.parseLong(id), new Settings(this,
+                this.settings.put(Long.parseLong(id), new Settings(this,
                         o.has("plainTextReaction") ? Emoji.fromUnicode(o.getString("plainTextReaction")) : DEFAULT_REACTION,
                         o.has("attachmentReaction") ? Emoji.fromUnicode(o.getString("attachmentReaction")) : DEFAULT_REACTION,
                         o.has("linkReaction") ? Emoji.fromUnicode(o.getString("linkReaction")) : DEFAULT_REACTION
                 ));
             });
         } catch (NoSuchFileException e) {
-            LOGGER.info("Creating empty settings file");
-            try {
-                Files.write(Path.of(SETTINGS_FILE), new JSONObject().toString(4).getBytes());
-            } catch (IOException ex) {
-                LOGGER.error("Failed to create settings file " + e);
-            }
+            LOGGER.info("Creating a settings.json file in {}", Paths.get(SETTINGS_FILE).toAbsolutePath());
+            writeSettingsFile(new JSONObject());
+            return;
         } catch (IOException e) {
-            LOGGER.error("Failed to load settings " + e);
+            LOGGER.error("Failed to load settings: {}", e.getMessage());
         }
 
-        LOGGER.info("Settings loaded successfully");
+        LOGGER.info("settings.json is loaded from {}", Paths.get(SETTINGS_FILE).toAbsolutePath());
     }
 
     public Settings getSettings(Long guildId) {
@@ -75,12 +74,18 @@ public class SettingsManager {
             if (s.getLinkReaction() != DEFAULT_REACTION) {
                 o.put("linkReaction", s.getLinkReaction());
             }
+            object.put(Long.toString(key), o);
         });
 
-        try {
-            Files.write(Path.of(SETTINGS_FILE), object.toString(4).getBytes());
+        writeSettingsFile(object);
+    }
+
+    private void writeSettingsFile(JSONObject jsonObject) {
+        try (FileWriter writer = new FileWriter(SETTINGS_FILE)) {
+            writer.write(jsonObject.toString());
+            writer.flush();
         } catch (IOException e) {
-            LOGGER.error("Failed to write settings " + e);
+            LOGGER.warn("Failed to write to file: {}", e.getMessage());
         }
     }
 }
