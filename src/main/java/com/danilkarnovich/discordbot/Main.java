@@ -15,13 +15,9 @@ public class Main {
 
     public static void main(String[] args) {
         EnumSet<GatewayIntent> intents = EnumSet.of(
-                // Enables MessageReceivedEvent for guild (also known as servers)
                 GatewayIntent.GUILD_MESSAGES,
-                // Enables access to message.getContentRaw()
-                GatewayIntent.MESSAGE_CONTENT,
-                // Enables MessageReactionAddEvent for guild
-                GatewayIntent.GUILD_MESSAGE_REACTIONS
-
+                GatewayIntent.GUILD_MESSAGE_REACTIONS,
+                GatewayIntent.GUILD_VOICE_STATES
         );
 
         api = JDABuilder.createDefault(Dotenv.load().get("BOT_TOKEN"), intents)
