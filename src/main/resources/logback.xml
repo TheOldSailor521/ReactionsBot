@@ -51,15 +51,6 @@
         <appender-ref ref="STDOUT" />
     </logger>
 
-    <logger name="metric" level="TRACE">
-        <appender-ref ref="METRIC_FILE" />
-    </logger>
-
-    <logger name="com.danilkarnovich.discordbot" level="DEBUG" additivity="false">
-        <appender-ref ref="STDOUT" />
-    </logger>
-
-
     <!-- By default, the level of the root level is set to DEBUG -->
     <root level="INFO">
         <appender-ref ref="OUTPUT"/>
