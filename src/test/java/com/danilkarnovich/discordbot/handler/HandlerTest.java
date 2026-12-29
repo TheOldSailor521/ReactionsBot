@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.danilkarnovich.discordbot.settings.*;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -13,6 +15,7 @@ import net.dv8tion.jda.api.exceptions.PermissionException;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 
 class HandlerTest {
     @TempDir
@@ -38,6 +41,59 @@ class HandlerTest {
         verify(message).addReaction(settings.reaction());
         doThrow(new PermissionException("Missing permission")).when(message).addReaction(settings.reaction());
         assertDoesNotThrow(() -> handler.onMessageReceived(event));
+    }
+
+    @Test
+    void failedReactionDoesNotPreventReactingToTheNextMessage() {
+        var manager = new GuildSettingsManager(temp.resolve("settings.json"));
+        var handler = new MessageHandler(manager);
+        var event = mock(MessageReceivedEvent.class, RETURNS_DEEP_STUBS);
+        when(event.isFromGuild()).thenReturn(true);
+        when(event.getGuild().getIdLong()).thenReturn(1L);
+        var message = event.getMessage();
+        var emoji = manager.getSettings(1).reaction();
+        var action = message.addReaction(emoji);
+        ArgumentCaptor<Consumer<Throwable>> failure = ArgumentCaptor.captor();
+
+        handler.onMessageReceived(event);
+        verify(action).queue(any(), failure.capture());
+        failure.getValue().accept(new IOException("Discord request failed"));
+        verify(message).getId();
+
+        var next = mock(MessageReceivedEvent.class, RETURNS_DEEP_STUBS);
+        when(next.isFromGuild()).thenReturn(true);
+        when(next.getGuild().getIdLong()).thenReturn(1L);
+        handler.onMessageReceived(next);
+        verify(next.getMessage()).addReaction(emoji);
+    }
+
+    @Test
+    void failedReplyKeepsSavedReactionAndAllowsNextCommand() {
+        var file = temp.resolve("settings.json");
+        var handler = new CommandHandler(new GuildSettingsManager(file));
+        var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        var reply = hook.editOriginal("Successfully configured");
+        ArgumentCaptor<Consumer<Throwable>> failure = ArgumentCaptor.captor();
+
+        handler.onSlashCommandInteraction(command("👍", CompletableFuture.completedFuture(hook)));
+        verify(reply, timeout(5000)).queue(isNull(), failure.capture());
+        failure.getValue().accept(new IOException("Discord reply failed"));
+        assertEquals(GuildSettings.parse("👍"), new GuildSettingsManager(file).getSettings(1));
+
+        var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
+        verify(next, timeout(5000)).editOriginal("Successfully configured");
+        assertEquals(GuildSettings.parse("❤️"), new GuildSettingsManager(file).getSettings(1));
+    }
+
+    @Test
+    void reportsSaveFailureToDiscord() throws IOException {
+        var manager = mock(GuildSettingsManager.class);
+        doThrow(new IOException("Disk full")).when(manager).save(1, GuildSettings.parse("👍"));
+        var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        new CommandHandler(manager).onSlashCommandInteraction(command("👍", CompletableFuture.completedFuture(hook)));
+        verify(hook, timeout(5000)).editOriginal("Could not save settings. Please try again later.");
+        verify(hook, never()).editOriginal("Successfully configured");
     }
 
     @Test
