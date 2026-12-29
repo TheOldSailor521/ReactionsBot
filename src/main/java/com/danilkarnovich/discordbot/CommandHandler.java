@@ -11,6 +11,8 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.fellbaum.jemoji.EmojiManager;
+import net.fellbaum.jemoji.Qualification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,20 +51,29 @@ public class CommandHandler extends ListenerAdapter {
             return;
         }
 
+        String reaction = event.getOption("reaction").getAsString().strip();
+        if (!isValidReaction(reaction)) {
+            event.reply("Please enter exactly one Unicode emoji, for example 👍.")
+                    .setEphemeral(true).queue();
+            return;
+        }
+
         String response;
         try {
-            Settings updated = new Settings(
-                    Emoji.fromUnicode(event.getOption("reaction").getAsString()));
+            Settings updated = new Settings(Emoji.fromUnicode(reaction));
             Main.settings.save(guild.getIdLong(), updated);
             LOGGER.info("Saved settings for guild {}", guild.getId());
             response = "Successfully configured";
-        } catch (IllegalArgumentException e) {
-            LOGGER.warn("Invalid reaction for guild {}", guild.getId(), e);
-            response = "Invalid reaction. Please use a Unicode emoji.";
         } catch (IOException e) {
             LOGGER.error("Failed to save settings for guild {}", guild.getId(), e);
             response = "Could not save settings. Please try again later.";
         }
         event.reply(response).queue(null, error -> LOGGER.warn("Failed to reply to /configure", error));
+    }
+
+    static boolean isValidReaction(String value) {
+        return EmojiManager.getEmoji(value)
+                .filter(emoji -> emoji.getQualification() != Qualification.COMPONENT)
+                .isPresent();
     }
 }

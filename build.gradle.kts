@@ -12,6 +12,7 @@ repositories {
 
 dependencies {
     implementation("net.dv8tion:JDA:6.8.0")
+    implementation("net.fellbaum:jemoji:2.1.0")
     implementation("ch.qos.logback:logback-classic:1.6.10")
     implementation("io.github.cdimascio:dotenv-java:3.3.0")
     implementation("org.json:json:20261213")
