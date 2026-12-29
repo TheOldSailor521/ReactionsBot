@@ -95,6 +95,24 @@ class GuildSettingsManagerTest {
     }
 
     @Test
+    void savingChangesOnlyTheRequestedReaction() throws IOException {
+        Files.createDirectories(file.getParent());
+        String original = """
+                {
+                    "1": {"reaction":"👍", "extra":{"flags":[true, null, 3]}},
+                    "2": {"channel":"general", "options":null}
+                }
+                """;
+        Files.writeString(file, original);
+        var manager = new GuildSettingsManager(file);
+        manager.save(1, GuildSettings.parse("❤️"));
+
+        var expected = new JSONObject(original);
+        expected.getJSONObject("1").put("reaction", "❤️");
+        assertTrue(expected.similar(new JSONObject(Files.readString(file))));
+    }
+
+    @Test
     void updatingOneGuildPreservesOtherGuilds() throws IOException {
         GuildSettingsManager manager = new GuildSettingsManager(file);
         GuildSettings first = new GuildSettings(Emoji.fromUnicode("👍"));

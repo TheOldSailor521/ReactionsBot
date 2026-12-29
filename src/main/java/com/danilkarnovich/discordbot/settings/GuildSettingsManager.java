@@ -18,7 +18,7 @@ public class GuildSettingsManager {
 
     private final Path settingsFile;
     private final Map<Long, GuildSettings> settingsByGuildId = new ConcurrentHashMap<>();
-    private final JSONObject invalidEntries = new JSONObject();
+    private JSONObject stored = new JSONObject();
 
     public GuildSettingsManager(Path file) {
         settingsFile = file.toAbsolutePath().normalize();
@@ -30,16 +30,14 @@ public class GuildSettingsManager {
                 LOGGER.info("Created empty settings file");
                 return;
             }
-            JSONObject data =
-                    new JSONObject(Files.readString(settingsFile), new JSONParserConfiguration().withStrictMode());
-            for (String guildId : data.keySet()) {
+            stored = new JSONObject(Files.readString(settingsFile), new JSONParserConfiguration().withStrictMode());
+            for (String guildId : stored.keySet()) {
                 try {
                     long id = Long.parseLong(guildId);
                     if (id <= 0 || !Long.toString(id).equals(guildId))
                         throw new IllegalArgumentException("Invalid guild ID");
-                    settingsByGuildId.put(id, fromJson(data.getJSONObject(guildId)));
+                    settingsByGuildId.put(id, fromJson(stored.getJSONObject(guildId)));
                 } catch (JSONException | IllegalArgumentException e) {
-                    invalidEntries.put(guildId, data.get(guildId));
                     LOGGER.warn("Skipping invalid settings for guild {}", guildId);
                 }
             }
@@ -56,12 +54,14 @@ public class GuildSettingsManager {
 
     public synchronized void save(long guildId, GuildSettings updated) throws IOException {
         if (guildId <= 0) throw new IllegalArgumentException("Invalid guild ID");
-        JSONObject data = new JSONObject();
-        invalidEntries.keySet().forEach(key -> data.put(key, invalidEntries.get(key)));
-        settingsByGuildId.forEach((id, value) -> data.put(id.toString(), toJson(value)));
-        data.put(Long.toString(guildId), toJson(updated));
+        String key = Long.toString(guildId);
+        JSONObject data = copy(stored);
+        JSONObject entry = stored.optJSONObject(key);
+        JSONObject changed = entry == null ? new JSONObject() : copy(entry);
+        data.put(key, changed.put(REACTION_KEY, updated.reaction().getName()));
 
         writeSettings(data);
+        stored = data;
         settingsByGuildId.put(guildId, updated);
     }
 
@@ -84,7 +84,7 @@ public class GuildSettingsManager {
         return entry.has(REACTION_KEY) ? GuildSettings.parse(entry.getString(REACTION_KEY)) : DEFAULT_SETTINGS;
     }
 
-    private static JSONObject toJson(GuildSettings value) {
-        return new JSONObject().put(REACTION_KEY, value.reaction().getName());
+    private static JSONObject copy(JSONObject source) {
+        return new JSONObject(source, source.keySet().toArray(String[]::new));
     }
 }
