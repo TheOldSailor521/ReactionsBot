@@ -7,8 +7,6 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 
-import java.util.EnumSet;
-
 public class Main {
     public static JDA api;
     public static SettingsManager settings;
@@ -17,13 +15,7 @@ public class Main {
         Dotenv env = Dotenv.configure().ignoreIfMissing().load();
         settings = new SettingsManager(env);
 
-        EnumSet<GatewayIntent> intents = EnumSet.of(
-                GatewayIntent.GUILD_MESSAGES,
-                GatewayIntent.MESSAGE_CONTENT,
-                GatewayIntent.GUILD_MESSAGE_REACTIONS
-        );
-
-        api = JDABuilder.createDefault(env.get("BOT_TOKEN"), intents)
+        api = JDABuilder.createDefault(env.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
                 .build();
 
