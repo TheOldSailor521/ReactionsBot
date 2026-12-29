@@ -70,3 +70,8 @@ GitHub Actions runs `./gradlew clean build` on pull requests and pushes to
 - JUnit results — `build/reports/tests/test/index.html`
 - JaCoCo coverage — `build/reports/jacoco/test/html/index.html`
 - JaCoCo XML — `build/reports/jacoco/test/jacocoTestReport.xml`
+
+## License
+
+ReactionsBot is licensed under the [MIT License](LICENSE).
+Third-party dependencies retain their respective licenses.
