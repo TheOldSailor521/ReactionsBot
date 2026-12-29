@@ -4,6 +4,11 @@ ReactionsBot adds one emoji to each new Discord server message from a human.
 Each server has its own reaction. The default is 🤡. The bot ignores direct
 messages and messages from bots.
 
+Download the [standalone JAR](https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar)
+from [release 1.0.1](https://github.com/TheOldSailor521/ReactionsBot/releases/tag/1.0.1)
+or [deploy with Docker](#deploy-with-docker). The source code and release
+downloads are public.
+
 ## Set up Discord
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
@@ -19,24 +24,49 @@ messages and messages from bots.
 Use Docker with Linux x86-64 containers. The image includes Java 25 and runs
 as UID 10001. No inbound ports are required.
 
-1. For a private package, sign in with a GitHub account that has package access.
-   Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` and enter a
-   [personal access token (classic) with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-   at the password prompt.
-2. Create a private `.env` file containing `BOT_TOKEN=your_discord_bot_token`.
-   Replace the placeholder with your Discord bot token.
-3. Run these commands from the directory containing `.env` (Bash).
+### Build from the public release
+
+Run these commands in Bash with Git, curl and Docker installed. This uses
+the Dockerfile and JAR from the same release. No GitHub login or local JDK
+is required.
 
 ```bash
-docker pull ghcr.io/theoldsailor521/reactionsbot:1.0.1
+git clone --depth 1 --branch 1.0.1 https://github.com/TheOldSailor521/ReactionsBot.git
+cd ReactionsBot
+mkdir -p build/libs
+curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar \
+  -o build/libs/ReactionsBot-1.0.1-all.jar
+IMAGE=reactionsbot:1.0.1
+docker build -t "$IMAGE" .
+```
+
+### Alternatively, pull from GHCR
+
+The registry requires separate access. If you have package access, run
+`docker login ghcr.io -u YOUR_GITHUB_USERNAME` and enter a
+[personal access token (classic) with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+at the password prompt.
+
+```bash
+IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.0.1
+docker pull "$IMAGE"
+```
+
+### Start the container
+
+In the same shell, create a private `.env` file in the current directory
+containing `BOT_TOKEN=your_discord_bot_token`. Replace the placeholder with
+your Discord bot token. Never commit this file.
+
+```bash
 docker run -d --name reactionsbot --restart unless-stopped \
   --env-file .env -e SETTINGS_FILE_PATH=/data/settings.json \
-  -v reactionsbot-data:/data ghcr.io/theoldsailor521/reactionsbot:1.0.1
+  -v reactionsbot-data:/data "$IMAGE"
 docker logs -f reactionsbot
 ```
 
 The named volume keeps settings across container replacements. To update the
-bot or rotate its token, pull the desired version, run `docker stop reactionsbot`
+bot or rotate its token, build or pull the desired version, run `docker stop reactionsbot`
 and `docker rm reactionsbot`, then repeat `docker run` with the same volume
 and the desired tag. Do not run two instances against the same settings file.
 

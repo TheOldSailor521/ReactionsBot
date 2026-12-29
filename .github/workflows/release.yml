@@ -47,5 +47,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "build/libs/ReactionsBot-$GITHUB_REF_NAME-all.jar" \
             --verify-tag --title "ReactionsBot $GITHUB_REF_NAME" \
-            --notes "Docker (linux/amd64): \`docker pull $IMAGE\`. The standalone JAR requires Java 24 or later. See the [deployment guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#deploy-with-docker)." \
+            --notes "Download the standalone JAR below (Java 24+) or [build a Docker image from the public release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#deploy-with-docker). With GHCR access: \`docker pull $IMAGE\`." \
             --generate-notes
