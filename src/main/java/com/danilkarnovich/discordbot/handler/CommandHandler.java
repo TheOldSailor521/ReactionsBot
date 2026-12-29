@@ -3,12 +3,15 @@ package com.danilkarnovich.discordbot.handler;
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
@@ -24,6 +27,8 @@ public class CommandHandler extends ListenerAdapter {
     private static final String REACTION_OPTION = "reaction";
 
     private final GuildSettingsManager settingsManager;
+
+    private final ConcurrentHashMap<Long, CompletableFuture<Void>> pending = new ConcurrentHashMap<>();
 
     public CommandHandler(GuildSettingsManager settingsManager) {
         this.settingsManager = settingsManager;
@@ -69,21 +74,34 @@ public class CommandHandler extends ListenerAdapter {
                     .queue(null, CommandHandler::replyFailed);
             return;
         }
-        event.deferReply()
-                .queue(
-                        hook -> Thread.startVirtualThread(() -> {
-                            String response;
-                            try {
-                                settingsManager.save(guild.getIdLong(), updated);
-                                LOGGER.info("Saved settings for guild {}", guild.getId());
-                                response = "Successfully configured";
-                            } catch (IOException e) {
-                                LOGGER.error("Failed to save settings for guild {}", guild.getId(), e);
-                                response = "Could not save settings. Please try again later.";
-                            }
-                            hook.editOriginal(response).queue(null, CommandHandler::replyFailed);
-                        }),
-                        CommandHandler::replyFailed);
+        enqueue(event, guild.getIdLong(), updated);
+    }
+
+    private synchronized void enqueue(SlashCommandInteractionEvent event, long guildId, GuildSettings updated) {
+        // Acknowledge immediately, but save in arrival order even if Discord replies out of order.
+        var acknowledgment = event.deferReply().submit();
+        var previous = pending.getOrDefault(guildId, CompletableFuture.completedFuture(null));
+        var current = previous.thenCompose(ignored -> acknowledgment)
+                .thenAcceptAsync(hook -> save(guildId, updated, hook), Thread::startVirtualThread)
+                .exceptionally(error -> {
+                    replyFailed(error);
+                    return null;
+                });
+        pending.put(guildId, current);
+        current.whenComplete((ignored, error) -> pending.remove(guildId, current));
+    }
+
+    private void save(long guildId, GuildSettings updated, InteractionHook hook) {
+        String response;
+        try {
+            settingsManager.save(guildId, updated);
+            LOGGER.info("Saved settings for guild {}", guildId);
+            response = "Successfully configured";
+        } catch (IOException e) {
+            LOGGER.error("Failed to save settings for guild {}", guildId, e);
+            response = "Could not save settings. Please try again later.";
+        }
+        hook.editOriginal(response).queue(null, CommandHandler::replyFailed);
     }
 
     private static void replyFailed(Throwable error) {

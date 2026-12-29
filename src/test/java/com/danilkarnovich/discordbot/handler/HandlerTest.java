@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.danilkarnovich.discordbot.settings.*;
 import java.nio.file.Path;
-import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -57,24 +57,45 @@ class HandlerTest {
     }
 
     @Test
-    void savesAfterAcknowledgment() {
+    void savesInArrivalOrderWhenDiscordAcknowledgesSecondCommandFirst() {
+        var file = temp.resolve("settings.json");
+        var manager = new GuildSettingsManager(file);
+        var handler = new CommandHandler(manager);
+        var first = new CompletableFuture<InteractionHook>();
+        var second = new CompletableFuture<InteractionHook>();
+        var firstHook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        var secondHook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        handler.onSlashCommandInteraction(command("👍", first));
+        handler.onSlashCommandInteraction(command("❤️", second));
+
+        second.complete(secondHook);
+        assertEquals(GuildSettings.parse("🤡"), manager.getSettings(1));
+        first.complete(firstHook);
+        verify(secondHook, timeout(5000)).editOriginal("Successfully configured");
+        verify(firstHook).editOriginal("Successfully configured");
+        assertEquals(GuildSettings.parse("❤️"), new GuildSettingsManager(file).getSettings(1));
+    }
+
+    @Test
+    void failedAcknowledgmentDoesNotBlockNextCommand() {
         var manager = new GuildSettingsManager(temp.resolve("settings.json"));
+        var handler = new CommandHandler(manager);
+        var first = new CompletableFuture<InteractionHook>();
+        var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        handler.onSlashCommandInteraction(command("👍", first));
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(hook)));
+        first.completeExceptionally(new IllegalStateException("Acknowledgment failed"));
+        verify(hook, timeout(5000)).editOriginal("Successfully configured");
+        assertEquals(GuildSettings.parse("❤️"), manager.getSettings(1));
+    }
+
+    private SlashCommandInteractionEvent command(String emoji, CompletableFuture<InteractionHook> acknowledgment) {
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
         when(event.getGuild().getIdLong()).thenReturn(1L);
         when(event.getMember().hasPermission(Permission.MANAGE_SERVER)).thenReturn(true);
-        when(event.getOption(eq("reaction"), eq(""), any())).thenReturn("👍");
-        var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
-        var reply = event.deferReply();
-        doAnswer(call -> {
-                    assertEquals(GuildSettings.parse("🤡"), manager.getSettings(1));
-                    call.<Consumer<InteractionHook>>getArgument(0).accept(hook);
-                    return null;
-                })
-                .when(reply)
-                .queue(any(), any());
-        new CommandHandler(manager).onSlashCommandInteraction(event);
-        verify(hook, timeout(5000)).editOriginal("Successfully configured");
-        assertEquals(GuildSettings.parse("👍"), manager.getSettings(1));
+        when(event.getOption(eq("reaction"), eq(""), any())).thenReturn(emoji);
+        when(event.deferReply().submit()).thenReturn(acknowledgment);
+        return event;
     }
 }
