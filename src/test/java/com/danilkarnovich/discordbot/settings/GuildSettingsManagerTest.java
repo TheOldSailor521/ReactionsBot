@@ -108,14 +108,15 @@ class GuildSettingsManagerTest {
         assertEquals(second, restarted.getSettings(2));
     }
 
-    @Test
-    void rejectsMalformedJsonWithoutOverwritingIt() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"{", "{\"1\":{}} {\"2\":{}}", "{} garbage"})
+    void rejectsMalformedJsonWithoutOverwritingIt(String contents) throws IOException {
         Files.createDirectories(file.getParent());
-        Files.writeString(file, "{");
+        Files.writeString(file, contents);
 
         var error = assertThrows(IllegalStateException.class, () -> new GuildSettingsManager(file));
         assertInstanceOf(JSONException.class, error.getCause());
-        assertEquals("{", Files.readString(file));
+        assertEquals(contents, Files.readString(file));
     }
 
     @Test

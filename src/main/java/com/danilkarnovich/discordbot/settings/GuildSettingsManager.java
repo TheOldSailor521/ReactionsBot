@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONParserConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +30,8 @@ public class GuildSettingsManager {
                 LOGGER.info("Created empty settings file");
                 return;
             }
-            JSONObject data = new JSONObject(Files.readString(settingsFile));
+            JSONObject data =
+                    new JSONObject(Files.readString(settingsFile), new JSONParserConfiguration().withStrictMode());
             for (String guildId : data.keySet()) {
                 try {
                     long id = Long.parseLong(guildId);
