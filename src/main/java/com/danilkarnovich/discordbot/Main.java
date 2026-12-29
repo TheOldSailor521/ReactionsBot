@@ -17,16 +17,22 @@ public class Main {
 
     public static void main(String[] args) {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
+        String token = requireToken(dotenv.get("BOT_TOKEN"));
         String path = dotenv.get("SETTINGS_FILE_PATH", "");
         Path settingsFile = Path.of(path.isBlank() ? "settings.json" : path);
         GuildSettingsManager settingsManager = new GuildSettingsManager(settingsFile);
 
-        JDA jda = JDABuilder.createDefault(dotenv.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
+        JDA jda = JDABuilder.createDefault(token, GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
                 .addEventListeners(new MessageHandler(settingsManager), new CommandHandler(settingsManager))
                 .build();
 
         registerCommands(jda);
+    }
+
+    static String requireToken(String token) {
+        if (token == null || token.isBlank()) throw new IllegalStateException("BOT_TOKEN is required");
+        return token;
     }
 
     private static void registerCommands(JDA jda) {
