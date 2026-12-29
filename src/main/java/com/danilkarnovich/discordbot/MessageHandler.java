@@ -1,5 +1,6 @@
 package com.danilkarnovich.discordbot;
 
+import com.danilkarnovich.discordbot.Settings.Settings;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
@@ -24,14 +25,15 @@ public class MessageHandler extends ListenerAdapter {
 
         Guild guild = event.getGuild();
         Message message = event.getMessage();
+        Settings settings = Main.settings.getSettings(guild.getIdLong());
         Emoji reaction;
 
         if (MessageValidator.hasAttachment(message)) {
-            reaction = Main.settings.getSettings(guild).getAttachmentReaction();
+            reaction = settings.attachmentReaction();
         } else if (MessageValidator.hasLink(message)) {
-            reaction = Main.settings.getSettings(guild).getLinkReaction();
+            reaction = settings.linkReaction();
         } else {
-            reaction = Main.settings.getSettings(guild).getPlainTextReaction();
+            reaction = settings.plainTextReaction();
         }
 
         message.addReaction(reaction).queue(

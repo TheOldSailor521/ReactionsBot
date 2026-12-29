@@ -1,86 +1,74 @@
 package com.danilkarnovich.discordbot.Settings;
 
-import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 
 public class SettingsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(SettingsManager.class);
-    private static final String SETTINGS_FILE = "settings.json";
+    private static final Path SETTINGS_FILE = Path.of("settings.json");
     private static final Emoji DEFAULT_REACTION = Emoji.fromUnicode("U+1F921");
+    private static final Settings DEFAULTS = new Settings(DEFAULT_REACTION, DEFAULT_REACTION, DEFAULT_REACTION);
 
-    private final HashMap<Long, Settings> settings;
+    private final HashMap<Long, Settings> settings = new HashMap<>();
 
     public SettingsManager() {
-        this.settings = new HashMap<>();
-
         try {
-            JSONObject loadedSetting = new JSONObject(new String(Files.readAllBytes(Path.of(SETTINGS_FILE))));
-
-            loadedSetting.keySet().forEach(id -> {
-                JSONObject o = loadedSetting.getJSONObject(id);
-
-                settings.put(Long.parseLong(id), new Settings(this,
-                        o.has("plainTextReaction") ? Emoji.fromUnicode(o.getString("plainTextReaction")) : DEFAULT_REACTION,
-                        o.has("attachmentReaction") ? Emoji.fromUnicode(o.getString("attachmentReaction")) : DEFAULT_REACTION,
-                        o.has("linkReaction") ? Emoji.fromUnicode(o.getString("linkReaction")) : DEFAULT_REACTION
-                ));
-            });
-        } catch (NoSuchFileException e) {
-            LOGGER.info("Creating empty settings file");
-            try {
-                Files.write(Path.of(SETTINGS_FILE), new JSONObject().toString(4).getBytes());
-            } catch (IOException ex) {
-                LOGGER.error("Failed to create settings file " + e);
+            if (Files.notExists(SETTINGS_FILE)) {
+                Files.writeString(SETTINGS_FILE, "{}", java.nio.file.StandardOpenOption.CREATE_NEW);
+                LOGGER.info("Created empty settings file");
+                return;
             }
-        } catch (IOException e) {
-            LOGGER.error("Failed to load settings " + e);
+            JSONObject data = new JSONObject(Files.readString(SETTINGS_FILE));
+            for (String id : data.keySet()) {
+                JSONObject entry = data.getJSONObject(id);
+                settings.put(Long.parseLong(id), new Settings(
+                        reaction(entry, "plainTextReaction"),
+                        reaction(entry, "attachmentReaction"),
+                        reaction(entry, "linkReaction")));
+            }
+            LOGGER.info("Loaded settings for {} guilds", settings.size());
+        } catch (IOException | JSONException | IllegalArgumentException e) {
+            LOGGER.error("Failed to initialize {}", SETTINGS_FILE, e);
+            throw new IllegalStateException("Cannot initialize settings", e);
         }
-
-        LOGGER.info("Settings loaded successfully");
     }
 
-    public Settings getSettings(Long guildId) {
-        return settings.computeIfAbsent(guildId, id -> createDefaultSettings());
+    private static Emoji reaction(JSONObject entry, String key) {
+        return entry.has(key) ? Emoji.fromUnicode(entry.getString(key)) : DEFAULT_REACTION;
     }
 
-    public Settings getSettings(Guild guild) {
-        return getSettings(guild.getIdLong());
+    public synchronized Settings getSettings(long guildId) {
+        return settings.getOrDefault(guildId, DEFAULTS);
     }
 
-    private Settings createDefaultSettings() {
-        return new Settings(this, DEFAULT_REACTION, DEFAULT_REACTION, DEFAULT_REACTION);
-    }
+    public synchronized void save(long guildId, Settings updated) throws IOException {
+        JSONObject data = new JSONObject();
+        settings.forEach((id, value) -> data.put(id.toString(), toJson(value)));
+        data.put(Long.toString(guildId), toJson(updated));
 
-    protected void writeSettings() {
-        JSONObject object = new JSONObject();
-        settings.keySet().forEach(key -> {
-            JSONObject o = new JSONObject();
-            Settings s = settings.get(key);
-
-            if (s.getPlainTextReaction() != DEFAULT_REACTION) {
-                o.put("plainTextReaction", s.getPlainTextReaction());
-            }
-            if (s.getAttachmentReaction() != DEFAULT_REACTION) {
-                o.put("attachmentReaction", s.getAttachmentReaction());
-            }
-            if (s.getLinkReaction() != DEFAULT_REACTION) {
-                o.put("linkReaction", s.getLinkReaction());
-            }
-        });
-
+        Path temp = Files.createTempFile(Path.of("."), "settings-", ".tmp");
         try {
-            Files.write(Path.of(SETTINGS_FILE), object.toString(4).getBytes());
-        } catch (IOException e) {
-            LOGGER.error("Failed to write settings " + e);
+            Files.writeString(temp, data.toString(4));
+            Files.move(temp, SETTINGS_FILE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
         }
+        settings.put(guildId, updated);
+    }
+
+    private static JSONObject toJson(Settings value) {
+        return new JSONObject()
+                .put("plainTextReaction", value.plainTextReaction().getName())
+                .put("attachmentReaction", value.attachmentReaction().getName())
+                .put("linkReaction", value.linkReaction().getName());
     }
 }
