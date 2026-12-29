@@ -18,10 +18,8 @@ public class CommandHandler extends ListenerAdapter {
 
     public CommandHandler() {
         Main.api.updateCommands().addCommands(
-                Commands.slash("configure", "Configure emojis bot reacts with")
-                        .addOption(OptionType.STRING, "plaintextreaction", "if message doesn't have any attachment or link, bot uses this reaction", true)
-                        .addOption(OptionType.STRING, "attachmentreaction", "if message has any attachment, bot uses this reaction", false)
-                        .addOption(OptionType.STRING, "linkreaction", "if message has any link, bot uses this reaction", false)
+                Commands.slash("configure", "Set the bot's reaction to messages")
+                        .addOption(OptionType.STRING, "reaction", "Unicode emoji to use for all messages", true)
         ).queue(null, error -> LOGGER.error("Failed to register commands", error));
     }
 
@@ -42,11 +40,8 @@ public class CommandHandler extends ListenerAdapter {
 
         String response;
         try {
-            Settings current = Main.settings.getSettings(guild.getIdLong());
             Settings updated = new Settings(
-                    Emoji.fromUnicode(event.getOption("plaintextreaction").getAsString()),
-                    event.getOption("attachmentreaction", current.attachmentReaction(), o -> Emoji.fromUnicode(o.getAsString())),
-                    event.getOption("linkreaction", current.linkReaction(), o -> Emoji.fromUnicode(o.getAsString())));
+                    Emoji.fromUnicode(event.getOption("reaction").getAsString()));
             Main.settings.save(guild.getIdLong(), updated);
             LOGGER.info("Saved settings for guild {}", guild.getId());
             response = "Successfully configured";

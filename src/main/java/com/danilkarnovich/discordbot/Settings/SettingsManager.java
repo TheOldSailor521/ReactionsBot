@@ -16,7 +16,7 @@ public class SettingsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(SettingsManager.class);
     private static final Path SETTINGS_FILE = Path.of("settings.json");
     private static final Emoji DEFAULT_REACTION = Emoji.fromUnicode("U+1F921");
-    private static final Settings DEFAULTS = new Settings(DEFAULT_REACTION, DEFAULT_REACTION, DEFAULT_REACTION);
+    private static final Settings DEFAULTS = new Settings(DEFAULT_REACTION);
 
     private final HashMap<Long, Settings> settings = new HashMap<>();
 
@@ -31,9 +31,7 @@ public class SettingsManager {
             for (String id : data.keySet()) {
                 JSONObject entry = data.getJSONObject(id);
                 settings.put(Long.parseLong(id), new Settings(
-                        reaction(entry, "plainTextReaction"),
-                        reaction(entry, "attachmentReaction"),
-                        reaction(entry, "linkReaction")));
+                        reaction(entry, "reaction")));
             }
             LOGGER.info("Loaded settings for {} guilds", settings.size());
         } catch (IOException | JSONException | IllegalArgumentException e) {
@@ -67,8 +65,6 @@ public class SettingsManager {
 
     private static JSONObject toJson(Settings value) {
         return new JSONObject()
-                .put("plainTextReaction", value.plainTextReaction().getName())
-                .put("attachmentReaction", value.attachmentReaction().getName())
-                .put("linkReaction", value.linkReaction().getName());
+                .put("reaction", value.reaction().getName());
     }
 }

@@ -26,7 +26,7 @@ public class MessageHandler extends ListenerAdapter {
         Guild guild = event.getGuild();
         Message message = event.getMessage();
         Settings settings = Main.settings.getSettings(guild.getIdLong());
-        Emoji reaction = settings.plainTextReaction();
+        Emoji reaction = settings.reaction();
 
         message.addReaction(reaction).queue(
                 ignored -> LOGGER.debug("Added reaction to message {}", message.getId()),
