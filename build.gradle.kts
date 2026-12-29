@@ -24,7 +24,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    environment.remove("SETTINGS_FILE_PATH")
     workingDir = layout.buildDirectory.get().asFile
 }
 

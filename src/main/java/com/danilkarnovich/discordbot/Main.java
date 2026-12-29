@@ -11,12 +11,16 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
+
 public class Main {
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        GuildSettingsManager settingsManager = new GuildSettingsManager(dotenv);
+        String path = dotenv.get("SETTINGS_FILE_PATH", "");
+        Path settingsFile = Path.of(path.isBlank() ? "settings.json" : path);
+        GuildSettingsManager settingsManager = new GuildSettingsManager(settingsFile);
 
         JDA jda = JDABuilder.createDefault(dotenv.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
