@@ -11,8 +11,46 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GuildSettingsManagerTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"👍", "❤️", "👩🏽‍💻", "🇺🇦", "👨‍👩‍👧‍👦"})
+    void acceptsSingleEmoji(String emoji) {
+        assertEquals(emoji, GuildSettings.parse(" " + emoji + " ").reaction().getName());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "👍👍", "hello", "👍!", "🏽", "<:foo:123>", "U+1F44D", "U+FFFFFF"})
+    void rejectsInvalidReaction(String value) {
+        assertThrows(IllegalArgumentException.class, () -> GuildSettings.parse(value));
+    }
+
+    @Test
+    void validatesDirectConstruction() {
+        assertThrows(IllegalArgumentException.class, () -> new GuildSettings(null));
+        assertThrows(IllegalArgumentException.class, () -> new GuildSettings(Emoji.fromUnicode("text")));
+        assertThrows(IllegalArgumentException.class, () -> new GuildSettings(Emoji.fromCustom("test", 123, false)));
+    }
+
+    @Test
+    void isolatesInvalidEntriesAndPreservesThemOnSave() throws IOException {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+{"1":{"reaction":"👍"},"2":{"reaction":"bad"},"3":null,"x":{},"4":{"reaction":42}}
+""");
+        var manager = new GuildSettingsManager(file);
+        assertEquals(GuildSettings.parse("👍"), manager.getSettings(1));
+        for (long id : new long[] {2, 3, 4}) assertEquals(GuildSettings.parse("🤡"), manager.getSettings(id));
+        manager.save(1, GuildSettings.parse("❤️"));
+        var data = new JSONObject(Files.readString(file));
+        assertEquals("bad", data.getJSONObject("2").getString("reaction"));
+        assertTrue(data.has("x"));
+        manager.save(2, GuildSettings.parse("👍"));
+        assertEquals(GuildSettings.parse("👍"), new GuildSettingsManager(file).getSettings(2));
+    }
+
     @TempDir
     Path directory;
 
