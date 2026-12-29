@@ -18,7 +18,6 @@ public class Main {
                 GatewayIntent.GUILD_MESSAGES,
                 GatewayIntent.MESSAGE_CONTENT,
                 GatewayIntent.GUILD_MESSAGE_REACTIONS
-
         );
 
         api = JDABuilder.createDefault(Dotenv.load().get("BOT_TOKEN"), intents)
