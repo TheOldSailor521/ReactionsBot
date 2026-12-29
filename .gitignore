@@ -3,7 +3,8 @@
 .env.*
 !.env.example
 !.env.template
-/settings.json
+settings.json
+settings-*.tmp
 
 # Logs and JVM diagnostics
 logs/
@@ -42,3 +43,8 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Local code indexes and tooling
+/.tools/
+/graphify-out/
+/.codex/config.toml
