@@ -1,7 +1,7 @@
 package com.danilkarnovich.discordbot.handler;
 
-import com.danilkarnovich.discordbot.Main;
 import com.danilkarnovich.discordbot.settings.GuildSettings;
+import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
@@ -14,6 +14,12 @@ import org.slf4j.LoggerFactory;
 
 public class MessageHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(MessageHandler.class);
+
+    private final GuildSettingsManager settingsManager;
+
+    public MessageHandler(GuildSettingsManager settingsManager) {
+        this.settingsManager = settingsManager;
+    }
 
     @Override
     public void onReady(@NotNull ReadyEvent event) {
@@ -28,7 +34,7 @@ public class MessageHandler extends ListenerAdapter {
 
         Guild guild = event.getGuild();
         Message message = event.getMessage();
-        GuildSettings settings = Main.settingsManager.getSettings(guild.getIdLong());
+        GuildSettings settings = settingsManager.getSettings(guild.getIdLong());
         Emoji reaction = settings.reaction();
 
         message.addReaction(reaction).queue(

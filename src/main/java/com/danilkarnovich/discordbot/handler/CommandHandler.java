@@ -1,7 +1,8 @@
 package com.danilkarnovich.discordbot.handler;
 
-import com.danilkarnovich.discordbot.Main;
 import com.danilkarnovich.discordbot.settings.GuildSettings;
+import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -26,8 +27,11 @@ public class CommandHandler extends ListenerAdapter {
     private static final String CONFIGURE_COMMAND = "configure";
     private static final String REACTION_OPTION = "reaction";
 
-    public CommandHandler() {
-        Main.jda.updateCommands().addCommands(
+    private final GuildSettingsManager settingsManager;
+
+    public CommandHandler(JDA jda, GuildSettingsManager settingsManager) {
+        this.settingsManager = settingsManager;
+        jda.updateCommands().addCommands(
                 Commands.slash(CONFIGURE_COMMAND, "Set the bot's reaction to messages")
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
                         .addOption(OptionType.STRING, REACTION_OPTION, "Unicode emoji to use for all messages", true)
@@ -68,7 +72,7 @@ public class CommandHandler extends ListenerAdapter {
         String response;
         try {
             GuildSettings updated = new GuildSettings(Emoji.fromUnicode(reaction));
-            Main.settingsManager.save(guild.getIdLong(), updated);
+            settingsManager.save(guild.getIdLong(), updated);
             LOGGER.info("Saved settings for guild {}", guild.getId());
             response = "Successfully configured";
         } catch (IOException e) {

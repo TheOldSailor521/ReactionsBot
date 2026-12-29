@@ -10,18 +10,15 @@ import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 
 public class Main {
-    public static JDA jda;
-    public static GuildSettingsManager settingsManager;
-
     public static void main(String[] args) {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        settingsManager = new GuildSettingsManager(dotenv);
+        GuildSettingsManager settingsManager = new GuildSettingsManager(dotenv);
 
-        jda = JDABuilder.createDefault(dotenv.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
+        JDA jda = JDABuilder.createDefault(dotenv.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
                 .build();
 
-        jda.addEventListener(new MessageHandler());
-        jda.addEventListener(new CommandHandler());
+        jda.addEventListener(new MessageHandler(settingsManager));
+        jda.addEventListener(new CommandHandler(jda, settingsManager));
     }
 }
