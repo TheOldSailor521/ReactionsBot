@@ -2,6 +2,7 @@ plugins {
     id("com.diffplug.spotless") version "8.12.0"
     id("com.gradleup.shadow") version "9.6.1"
     application
+    jacoco
 }
 
 group = "com.danilkarnovich.discordbot"
@@ -22,6 +23,22 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+jacoco {
+    toolVersion = "0.8.14"
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestReport)
 }
 
 tasks.test {
