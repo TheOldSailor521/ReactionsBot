@@ -18,6 +18,7 @@ dependencies {
     implementation("io.github.cdimascio:dotenv-java:3.3.0")
     implementation("org.json:json:20261213")
 
+    testImplementation("org.mockito:mockito-core:5.20.0")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

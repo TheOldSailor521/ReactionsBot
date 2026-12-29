@@ -2,11 +2,13 @@ package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import java.util.function.Consumer;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
+import net.dv8tion.jda.api.exceptions.PermissionException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -37,10 +39,13 @@ public class MessageHandler extends ListenerAdapter {
         GuildSettings settings = settingsManager.getSettings(guild.getIdLong());
         Emoji reaction = settings.reaction();
 
-        message.addReaction(reaction)
-                .queue(
-                        ignored -> LOGGER.debug("Added reaction to message {}", message.getId()),
-                        error -> LOGGER.warn(
-                                "Failed to react to message {} in guild {}", message.getId(), guild.getId(), error));
+        Consumer<Throwable> failed = error ->
+                LOGGER.warn("Failed to react to message {} in guild {}", message.getId(), guild.getId(), error);
+        try {
+            message.addReaction(reaction)
+                    .queue(ignored -> LOGGER.debug("Added reaction to message {}", message.getId()), failed);
+        } catch (PermissionException e) {
+            failed.accept(e);
+        }
     }
 }
