@@ -1,4 +1,5 @@
 plugins {
+    id("com.diffplug.spotless") version "8.12.0"
     id("com.gradleup.shadow") version "9.6.1"
     application
 }
@@ -25,6 +26,16 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     workingDir = layout.buildDirectory.get().asFile
+}
+
+spotless {
+    java {
+        palantirJavaFormat()
+        removeUnusedImports()
+        importOrder()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
 
 java {

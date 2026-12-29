@@ -1,11 +1,5 @@
 package com.danilkarnovich.discordbot.settings;
 
-import net.dv8tion.jda.api.entities.emoji.Emoji;
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -14,6 +8,11 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.Map;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class GuildSettingsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildSettingsManager.class);

@@ -2,6 +2,7 @@ package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import java.io.IOException;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -19,8 +20,6 @@ import net.fellbaum.jemoji.Qualification;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.io.IOException;
 
 public class CommandHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandHandler.class);
@@ -59,14 +58,17 @@ public class CommandHandler extends ListenerAdapter {
         Member member = event.getMember();
         if (member == null || !member.hasPermission(Permission.MANAGE_SERVER)) {
             event.reply("You need the Manage Server permission to use this command.")
-                    .setEphemeral(true).queue();
+                    .setEphemeral(true)
+                    .queue();
             return;
         }
 
-        String reaction = event.getOption(REACTION_OPTION, "", OptionMapping::getAsString).strip();
+        String reaction =
+                event.getOption(REACTION_OPTION, "", OptionMapping::getAsString).strip();
         if (!isValidReaction(reaction)) {
             event.reply("Please enter exactly one Unicode emoji, for example 👍.")
-                    .setEphemeral(true).queue();
+                    .setEphemeral(true)
+                    .queue();
             return;
         }
 

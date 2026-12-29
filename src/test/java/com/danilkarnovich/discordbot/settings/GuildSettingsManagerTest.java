@@ -1,17 +1,16 @@
 package com.danilkarnovich.discordbot.settings;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class GuildSettingsManagerTest {
     @TempDir
@@ -43,7 +42,8 @@ class GuildSettingsManagerTest {
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"42\": {}}");
 
-        assertEquals("🤡", new GuildSettingsManager(file).getSettings(42).reaction().getName());
+        assertEquals(
+                "🤡", new GuildSettingsManager(file).getSettings(42).reaction().getName());
     }
 
     @Test

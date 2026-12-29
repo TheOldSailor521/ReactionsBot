@@ -37,8 +37,10 @@ public class MessageHandler extends ListenerAdapter {
         GuildSettings settings = settingsManager.getSettings(guild.getIdLong());
         Emoji reaction = settings.reaction();
 
-        message.addReaction(reaction).queue(
-                ignored -> LOGGER.debug("Added reaction to message {}", message.getId()),
-                error -> LOGGER.warn("Failed to react to message {} in guild {}", message.getId(), guild.getId(), error));
+        message.addReaction(reaction)
+                .queue(
+                        ignored -> LOGGER.debug("Added reaction to message {}", message.getId()),
+                        error -> LOGGER.warn(
+                                "Failed to react to message {} in guild {}", message.getId(), guild.getId(), error));
     }
 }
