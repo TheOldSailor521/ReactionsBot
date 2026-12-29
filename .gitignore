@@ -1,14 +1,44 @@
-# dotenv
+# Local bot configuration and state
 .env
+.env.*
+!.env.example
+!.env.template
+/settings.json
 
-# gradle
+# Logs and JVM diagnostics
+logs/
+*.log
+*.log.*
+*.hprof
+replay_pid*.log
+
+# Gradle and Java build output
+.gradle/
+.kotlin/
 /build/
-/.gradle/
 /out/
+/bin/
+*.class
 gradle.properties
 
-# intellij
-/.idea/
+# IntelliJ IDEA, VS Code, Eclipse and NetBeans
+.idea/
 *.iml
 *.ipr
 *.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+/nbproject/private/
+/nbbuild/
+/dist/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+*.swp
+*.swo
+*~
