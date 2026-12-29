@@ -2,7 +2,6 @@ package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
-import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -14,6 +13,7 @@ import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.fellbaum.jemoji.EmojiManager;
 import net.fellbaum.jemoji.Qualification;
 import org.jetbrains.annotations.NotNull;
@@ -29,13 +29,14 @@ public class CommandHandler extends ListenerAdapter {
 
     private final GuildSettingsManager settingsManager;
 
-    public CommandHandler(JDA jda, GuildSettingsManager settingsManager) {
+    public CommandHandler(GuildSettingsManager settingsManager) {
         this.settingsManager = settingsManager;
-        jda.updateCommands().addCommands(
-                Commands.slash(CONFIGURE_COMMAND, "Set the bot's reaction to messages")
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
-                        .addOption(OptionType.STRING, REACTION_OPTION, "Unicode emoji to use for all messages", true)
-        ).queue(null, error -> LOGGER.error("Failed to register commands", error));
+    }
+
+    public static SlashCommandData configureCommand() {
+        return Commands.slash(CONFIGURE_COMMAND, "Set the bot's reaction to messages")
+                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
+                .addOption(OptionType.STRING, REACTION_OPTION, "Unicode emoji to use for all messages", true);
     }
 
     @Override

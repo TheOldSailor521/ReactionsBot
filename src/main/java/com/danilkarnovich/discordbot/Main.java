@@ -8,17 +8,27 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Main {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+
     public static void main(String[] args) {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         GuildSettingsManager settingsManager = new GuildSettingsManager(dotenv);
 
         JDA jda = JDABuilder.createDefault(dotenv.get("BOT_TOKEN"), GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
+                .addEventListeners(new MessageHandler(settingsManager), new CommandHandler(settingsManager))
                 .build();
 
-        jda.addEventListener(new MessageHandler(settingsManager));
-        jda.addEventListener(new CommandHandler(jda, settingsManager));
+        registerCommands(jda);
+    }
+
+    private static void registerCommands(JDA jda) {
+        jda.updateCommands()
+                .addCommands(CommandHandler.configureCommand())
+                .queue(null, error -> LOGGER.error("Failed to register commands", error));
     }
 }
