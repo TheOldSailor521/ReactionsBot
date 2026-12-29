@@ -19,7 +19,7 @@ public class CommandHandler extends ListenerAdapter {
                         .addOption(OptionType.STRING, "plaintextreaction", "if message doesn't have any attachment or link, bot uses this reaction", true)
                         .addOption(OptionType.STRING, "attachmentreaction", "if message has any attachment, bot uses this reaction", false)
                         .addOption(OptionType.STRING, "linkreaction", "if message has any link, bot uses this reaction", false)
-        ).queue();
+        ).queue(null, error -> LOGGER.error("Failed to register commands", error));
     }
 
     @Override

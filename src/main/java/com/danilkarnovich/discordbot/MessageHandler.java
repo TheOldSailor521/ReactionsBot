@@ -2,7 +2,6 @@ package com.danilkarnovich.discordbot;
 
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
-import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
@@ -16,14 +15,12 @@ public class MessageHandler extends ListenerAdapter {
 
     @Override
     public void onReady(@NotNull ReadyEvent event) {
-        LOGGER.info("MessageListener is ready");
+        LOGGER.info("MessageHandler is ready");
     }
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
-        User author = event.getAuthor();
-
-        if (event.getAuthor().isBot()) return;
+        if (!event.isFromGuild() || event.getAuthor().isBot()) return;
 
         Guild guild = event.getGuild();
         Message message = event.getMessage();
@@ -37,7 +34,8 @@ public class MessageHandler extends ListenerAdapter {
             reaction = Main.settings.getSettings(guild).getPlainTextReaction();
         }
 
-        event.getMessage().addReaction(reaction).queue();
-        LOGGER.info("Added reaction. Guild: {}; Channel: {}; Author: {}", guild.getName(), message.getChannel().getName(), author.getName());
+        message.addReaction(reaction).queue(
+                ignored -> LOGGER.debug("Added reaction to message {}", message.getId()),
+                error -> LOGGER.warn("Failed to react to message {} in guild {}", message.getId(), guild.getId(), error));
     }
 }
