@@ -24,28 +24,10 @@ downloads are public.
 Use Docker with Linux x86-64 containers. The image includes Java 25 and runs
 as UID 10001. No inbound ports are required.
 
-### Build from the public release
+### Pull the public image
 
-Run these commands in Bash with Git, curl and Docker installed. This uses
-the Dockerfile and JAR from the same release. No GitHub login or local JDK
-is required.
-
-```bash
-git clone --depth 1 --branch 1.0.1 https://github.com/TheOldSailor521/ReactionsBot.git
-cd ReactionsBot
-mkdir -p build/libs
-curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar \
-  -o build/libs/ReactionsBot-1.0.1-all.jar
-IMAGE=reactionsbot:1.0.1
-docker build -t "$IMAGE" .
-```
-
-### Alternatively, pull from GHCR
-
-The registry requires separate access. If you have package access, run
-`docker login ghcr.io -u YOUR_GITHUB_USERNAME` and enter a
-[personal access token (classic) with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-at the password prompt.
+The [GHCR package](https://github.com/TheOldSailor521/ReactionsBot/pkgs/container/reactionsbot)
+is public. No GitHub account or Docker login is required. Run in Bash:
 
 ```bash
 IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.0.1
@@ -72,6 +54,24 @@ and the desired tag. Do not run two instances against the same settings file.
 
 To build the image from source, run `./gradlew clean build` followed by
 `docker build -t reactionsbot:local .` from the repository root.
+
+### Optional local build from the release JAR
+
+Run these commands in Bash with Git, curl and Docker installed. This uses
+the Dockerfile and JAR from the same release. No GitHub login or local JDK
+is required.
+
+```bash
+git clone --depth 1 --branch 1.0.1 https://github.com/TheOldSailor521/ReactionsBot.git
+cd ReactionsBot
+mkdir -p build/libs
+curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar \
+  -o build/libs/ReactionsBot-1.0.1-all.jar
+IMAGE=reactionsbot:1.0.1
+docker build -t "$IMAGE" .
+```
+
+Then follow [Start the container](#start-the-container) in the same shell.
 
 ## Run locally
 
