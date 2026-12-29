@@ -1,11 +1,14 @@
 package com.danilkarnovich.discordbot;
 
 import com.danilkarnovich.discordbot.Settings.Settings;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import org.slf4j.Logger;
@@ -19,6 +22,7 @@ public class CommandHandler extends ListenerAdapter {
     public CommandHandler() {
         Main.api.updateCommands().addCommands(
                 Commands.slash("configure", "Set the bot's reaction to messages")
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
                         .addOption(OptionType.STRING, "reaction", "Unicode emoji to use for all messages", true)
         ).queue(null, error -> LOGGER.error("Failed to register commands", error));
     }
@@ -35,6 +39,13 @@ public class CommandHandler extends ListenerAdapter {
         Guild guild = event.getGuild();
         if (guild == null) {
             event.reply("This command is only available in a server.").queue();
+            return;
+        }
+
+        Member member = event.getMember();
+        if (member == null || !member.hasPermission(Permission.MANAGE_SERVER)) {
+            event.reply("You need the Manage Server permission to use this command.")
+                    .setEphemeral(true).queue();
             return;
         }
 
