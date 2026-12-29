@@ -1,6 +1,7 @@
-package com.danilkarnovich.discordbot;
+package com.danilkarnovich.discordbot.handler;
 
-import com.danilkarnovich.discordbot.Settings.Settings;
+import com.danilkarnovich.discordbot.Main;
+import com.danilkarnovich.discordbot.settings.GuildSettings;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -14,6 +15,7 @@ import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.fellbaum.jemoji.EmojiManager;
 import net.fellbaum.jemoji.Qualification;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,24 +23,27 @@ import java.io.IOException;
 
 public class CommandHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandHandler.class);
+    private static final String CONFIGURE_COMMAND = "configure";
     private static final String REACTION_OPTION = "reaction";
 
     public CommandHandler() {
-        Main.api.updateCommands().addCommands(
-                Commands.slash("configure", "Set the bot's reaction to messages")
+        Main.jda.updateCommands().addCommands(
+                Commands.slash(CONFIGURE_COMMAND, "Set the bot's reaction to messages")
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MANAGE_SERVER))
                         .addOption(OptionType.STRING, REACTION_OPTION, "Unicode emoji to use for all messages", true)
         ).queue(null, error -> LOGGER.error("Failed to register commands", error));
     }
 
     @Override
-    public void onReady(ReadyEvent event) {
+    public void onReady(@NotNull ReadyEvent event) {
         LOGGER.info("CommandHandler is ready");
     }
 
     @Override
-    public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
-        if (!event.getName().equals("configure")) return;
+    public void onSlashCommandInteraction(@NotNull SlashCommandInteractionEvent event) {
+        if (!CONFIGURE_COMMAND.equals(event.getName())) {
+            return;
+        }
 
         Guild guild = event.getGuild();
         if (guild == null) {
@@ -62,8 +67,8 @@ public class CommandHandler extends ListenerAdapter {
 
         String response;
         try {
-            Settings updated = new Settings(Emoji.fromUnicode(reaction));
-            Main.settings.save(guild.getIdLong(), updated);
+            GuildSettings updated = new GuildSettings(Emoji.fromUnicode(reaction));
+            Main.settingsManager.save(guild.getIdLong(), updated);
             LOGGER.info("Saved settings for guild {}", guild.getId());
             response = "Successfully configured";
         } catch (IOException e) {

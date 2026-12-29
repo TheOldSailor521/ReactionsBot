@@ -1,6 +1,7 @@
-package com.danilkarnovich.discordbot;
+package com.danilkarnovich.discordbot.handler;
 
-import com.danilkarnovich.discordbot.Settings.Settings;
+import com.danilkarnovich.discordbot.Main;
+import com.danilkarnovich.discordbot.settings.GuildSettings;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
@@ -21,11 +22,13 @@ public class MessageHandler extends ListenerAdapter {
 
     @Override
     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
-        if (!event.isFromGuild() || event.getAuthor().isBot()) return;
+        if (!event.isFromGuild() || event.getAuthor().isBot()) {
+            return;
+        }
 
         Guild guild = event.getGuild();
         Message message = event.getMessage();
-        Settings settings = Main.settings.getSettings(guild.getIdLong());
+        GuildSettings settings = Main.settingsManager.getSettings(guild.getIdLong());
         Emoji reaction = settings.reaction();
 
         message.addReaction(reaction).queue(
