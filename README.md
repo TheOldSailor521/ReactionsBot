@@ -14,6 +14,35 @@ messages and messages from bots.
    fails in a specific channel.
 4. Open the installation link and choose your server.
 
+## Deploy with Docker
+
+Use Docker with Linux x86-64 containers. The image includes Java 25 and runs
+as UID 10001. No inbound ports are required.
+
+1. For a private package, sign in with a GitHub account that has package access.
+   Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` and enter a
+   [personal access token (classic) with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+   at the password prompt.
+2. Create a private `.env` file containing `BOT_TOKEN=your_discord_bot_token`.
+   Replace the placeholder with your Discord bot token.
+3. Run these commands from the directory containing `.env` (Bash).
+
+```bash
+docker pull ghcr.io/theoldsailor521/reactionsbot:1.0.1
+docker run -d --name reactionsbot --restart unless-stopped \
+  --env-file .env -e SETTINGS_FILE_PATH=/data/settings.json \
+  -v reactionsbot-data:/data ghcr.io/theoldsailor521/reactionsbot:1.0.1
+docker logs -f reactionsbot
+```
+
+The named volume keeps settings across container replacements. To update the
+bot or rotate its token, pull the desired version, run `docker stop reactionsbot`
+and `docker rm reactionsbot`, then repeat `docker run` with the same volume
+and the desired tag. Do not run two instances against the same settings file.
+
+To build the image from source, run `./gradlew clean build` followed by
+`docker build -t reactionsbot:local .` from the repository root.
+
 ## Run locally
 
 Install JDK 24 and set `JAVA_HOME` to its installation directory. The repository
