@@ -19,8 +19,10 @@ public class Main {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         String token = requireToken(dotenv.get("BOT_TOKEN"));
         String path = dotenv.get("SETTINGS_FILE_PATH", "");
-        Path settingsFile = Path.of(path.isBlank() ? "settings.json" : path);
-        GuildSettingsManager settingsManager = new GuildSettingsManager(settingsFile);
+        Path legacy = Path.of(path.isBlank() ? "settings.json" : path);
+        String database = dotenv.get("SETTINGS_DB_PATH", "");
+        Path file = database.isBlank() ? defaultDatabase(legacy) : Path.of(database);
+        GuildSettingsManager settingsManager = new GuildSettingsManager(file, legacy);
 
         JDA jda = JDABuilder.createDefault(token, GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
@@ -28,6 +30,11 @@ public class Main {
                 .build();
 
         registerCommands(jda);
+    }
+
+    static Path defaultDatabase(Path legacy) {
+        String name = legacy.getFileName().toString();
+        return legacy.resolveSibling((name.endsWith(".json") ? name.substring(0, name.length() - 5) : name) + ".db");
     }
 
     static String requireToken(String token) {

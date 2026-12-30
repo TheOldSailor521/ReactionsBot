@@ -4,6 +4,10 @@
 !.env.example
 !.env.template
 settings.json
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
 settings-*.tmp
 
 # Logs and JVM diagnostics

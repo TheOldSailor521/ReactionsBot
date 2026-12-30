@@ -1,50 +1,87 @@
 package com.danilkarnovich.discordbot.settings;
 
 import java.io.IOException;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.*;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.json.JSONException;
-import org.json.JSONObject;
-import org.json.JSONParserConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class GuildSettingsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildSettingsManager.class);
-    private static final String REACTION_KEY = "reaction";
-    private static final GuildSettings DEFAULT_SETTINGS = new GuildSettings(Emoji.fromUnicode("U+1F921"));
+    private static final GuildSettings DEFAULT_SETTINGS = GuildSettings.parse("🤡");
+    private static final String UPSERT = """
+            INSERT INTO guild_settings (guild_id, reaction) VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET reaction = excluded.reaction
+            """;
 
-    private final Path settingsFile;
+    private final String url;
     private final Map<Long, GuildSettings> settingsByGuildId = new ConcurrentHashMap<>();
-    private JSONObject stored = new JSONObject();
 
-    public GuildSettingsManager(Path file) {
-        settingsFile = file.toAbsolutePath().normalize();
-        LOGGER.info("Using settings file {}", settingsFile);
+    public GuildSettingsManager(Path file, Path legacy) {
+        Path database = file.toAbsolutePath().normalize();
+        url = "jdbc:sqlite:" + database;
         try {
-            if (Files.notExists(settingsFile)) {
-                Files.createDirectories(settingsFile.getParent());
-                Files.writeString(settingsFile, "{}", StandardOpenOption.CREATE_NEW);
-                LOGGER.info("Created empty settings file");
-                return;
+            if (database.equals(legacy.toAbsolutePath().normalize())
+                    || (Files.exists(database) && Files.exists(legacy) && Files.isSameFile(database, legacy))) {
+                throw new IllegalArgumentException("SQLite and legacy JSON paths must be different");
             }
-            stored = new JSONObject(Files.readString(settingsFile), new JSONParserConfiguration().withStrictMode());
-            for (String guildId : stored.keySet()) {
+            Files.createDirectories(database.getParent());
+            try (Connection connection = DriverManager.getConnection(url)) {
+                initialize(connection, legacy);
+                load(connection);
+            }
+            LOGGER.info("Loaded settings for {} guilds from {}", settingsByGuildId.size(), database);
+        } catch (IOException | SQLException | JSONException e) {
+            throw new IllegalStateException("Cannot initialize settings in " + database, e);
+        }
+    }
+
+    private static void initialize(Connection connection, Path legacy) throws SQLException, IOException {
+        try (Statement statement = connection.createStatement()) {
+            try (ResultSet version = statement.executeQuery("PRAGMA user_version")) {
+                version.next();
+                int schema = version.getInt(1);
+                if (schema == 1) return;
+                if (schema != 0) throw new SQLException("Unsupported settings schema " + schema);
+            }
+            // Commit the migration marker together with the schema and all imported rows.
+            connection.setAutoCommit(false);
+            try {
+                statement.executeUpdate("""
+                        CREATE TABLE guild_settings (
+                            guild_id INTEGER PRIMARY KEY CHECK (guild_id > 0),
+                            reaction TEXT NOT NULL
+                        )
+                        """);
+                try (PreparedStatement insert = connection.prepareStatement(UPSERT)) {
+                    for (var entry : LegacySettings.read(legacy).entrySet()) {
+                        upsert(insert, entry.getKey(), entry.getValue());
+                    }
+                }
+                statement.executeUpdate("PRAGMA user_version = 1");
+                connection.commit();
+            } catch (SQLException | IOException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private void load(Connection connection) throws SQLException {
+        try (Statement query = connection.createStatement();
+                ResultSet rows = query.executeQuery("SELECT guild_id, reaction FROM guild_settings")) {
+            while (rows.next()) {
+                long id = rows.getLong(1);
                 try {
-                    long id = Long.parseLong(guildId);
-                    if (id <= 0 || !Long.toString(id).equals(guildId))
-                        throw new IllegalArgumentException("Invalid guild ID");
-                    settingsByGuildId.put(id, fromJson(stored.getJSONObject(guildId)));
-                } catch (JSONException | IllegalArgumentException e) {
-                    LOGGER.warn("Skipping invalid settings for guild {}", guildId);
+                    settingsByGuildId.put(id, GuildSettings.parse(rows.getString(2)));
+                } catch (IllegalArgumentException e) {
+                    LOGGER.warn("Skipping invalid reaction for guild {}", id);
                 }
             }
-            LOGGER.info("Loaded settings for {} guilds", settingsByGuildId.size());
-        } catch (IOException | JSONException | IllegalArgumentException e) {
-            LOGGER.error("Failed to initialize {}", settingsFile, e);
-            throw new IllegalStateException("Cannot initialize settings", e);
         }
     }
 
@@ -54,37 +91,18 @@ public class GuildSettingsManager {
 
     public synchronized void save(long guildId, GuildSettings updated) throws IOException {
         if (guildId <= 0) throw new IllegalArgumentException("Invalid guild ID");
-        String key = Long.toString(guildId);
-        JSONObject data = copy(stored);
-        JSONObject entry = stored.optJSONObject(key);
-        JSONObject changed = entry == null ? new JSONObject() : copy(entry);
-        data.put(key, changed.put(REACTION_KEY, updated.reaction().getName()));
-
-        writeSettings(data);
-        stored = data;
-        settingsByGuildId.put(guildId, updated);
-    }
-
-    private void writeSettings(JSONObject data) throws IOException {
-        Path temp = Files.createTempFile(settingsFile.getParent(), "settings-", ".tmp");
-        try {
-            Files.writeString(temp, data.toString(4));
-            try {
-                Files.move(temp, settingsFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                LOGGER.warn("Atomic move unavailable for {}, using regular replacement", settingsFile);
-                Files.move(temp, settingsFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temp);
+        try (Connection connection = DriverManager.getConnection(url);
+                PreparedStatement statement = connection.prepareStatement(UPSERT)) {
+            upsert(statement, guildId, updated);
+            settingsByGuildId.put(guildId, updated);
+        } catch (SQLException e) {
+            throw new IOException("Cannot save settings for guild " + guildId, e);
         }
     }
 
-    private static GuildSettings fromJson(JSONObject entry) {
-        return entry.has(REACTION_KEY) ? GuildSettings.parse(entry.getString(REACTION_KEY)) : DEFAULT_SETTINGS;
-    }
-
-    private static JSONObject copy(JSONObject source) {
-        return new JSONObject(source, source.keySet().toArray(String[]::new));
+    private static void upsert(PreparedStatement statement, long guildId, GuildSettings settings) throws SQLException {
+        statement.setLong(1, guildId);
+        statement.setString(2, settings.reaction().getName());
+        statement.executeUpdate();
     }
 }

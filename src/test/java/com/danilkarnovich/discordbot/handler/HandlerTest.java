@@ -22,9 +22,13 @@ class HandlerTest {
     @TempDir
     Path temp;
 
+    private GuildSettingsManager openSettings() {
+        return new GuildSettingsManager(temp.resolve("settings.db"), temp.resolve("settings.json"));
+    }
+
     @Test
     void filtersMessagesAndUsesGuildReaction() throws Exception {
-        var manager = new GuildSettingsManager(temp.resolve("settings.json"));
+        var manager = openSettings();
         var settings = GuildSettings.parse("👍");
         manager.save(1, settings);
         var handler = new MessageHandler(manager);
@@ -46,7 +50,7 @@ class HandlerTest {
 
     @Test
     void failedReactionDoesNotPreventReactingToTheNextMessage() {
-        var manager = new GuildSettingsManager(temp.resolve("settings.json"));
+        var manager = openSettings();
         var handler = new MessageHandler(manager);
         var event = mock(MessageReceivedEvent.class, RETURNS_DEEP_STUBS);
         when(event.isFromGuild()).thenReturn(true);
@@ -140,8 +144,7 @@ class HandlerTest {
 
     @Test
     void failedReplyKeepsSavedReactionAndAllowsNextCommand() {
-        var file = temp.resolve("settings.json");
-        var handler = new CommandHandler(new GuildSettingsManager(file));
+        var handler = new CommandHandler(openSettings());
         var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
         var reply = hook.editOriginal("Successfully configured");
         ArgumentCaptor<Consumer<Throwable>> failure = ArgumentCaptor.captor();
@@ -149,12 +152,12 @@ class HandlerTest {
         handler.onSlashCommandInteraction(command("👍", CompletableFuture.completedFuture(hook)));
         verify(reply, timeout(5000)).queue(isNull(), failure.capture());
         failure.getValue().accept(new IOException("Discord reply failed"));
-        assertEquals(GuildSettings.parse("👍"), new GuildSettingsManager(file).getSettings(1));
+        assertEquals(GuildSettings.parse("👍"), openSettings().getSettings(1));
 
         var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
         handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
         verify(next, timeout(5000)).editOriginal("Successfully configured");
-        assertEquals(GuildSettings.parse("❤️"), new GuildSettingsManager(file).getSettings(1));
+        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(1));
     }
 
     @Test
@@ -185,8 +188,7 @@ class HandlerTest {
 
     @Test
     void savesInArrivalOrderWhenDiscordAcknowledgesSecondCommandFirst() {
-        var file = temp.resolve("settings.json");
-        var manager = new GuildSettingsManager(file);
+        var manager = openSettings();
         var handler = new CommandHandler(manager);
         var first = new CompletableFuture<InteractionHook>();
         var second = new CompletableFuture<InteractionHook>();
@@ -200,12 +202,12 @@ class HandlerTest {
         first.complete(firstHook);
         verify(secondHook, timeout(5000)).editOriginal("Successfully configured");
         verify(firstHook).editOriginal("Successfully configured");
-        assertEquals(GuildSettings.parse("❤️"), new GuildSettingsManager(file).getSettings(1));
+        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(1));
     }
 
     @Test
     void failedAcknowledgmentDoesNotBlockNextCommand() {
-        var manager = new GuildSettingsManager(temp.resolve("settings.json"));
+        var manager = openSettings();
         var handler = new CommandHandler(manager);
         var first = new CompletableFuture<InteractionHook>();
         var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -218,8 +220,7 @@ class HandlerTest {
 
     @Test
     void pendingAcknowledgmentBlocksOnlyItsOwnGuild() {
-        var file = temp.resolve("settings.json");
-        var manager = new GuildSettingsManager(file);
+        var manager = openSettings();
         var handler = new CommandHandler(manager);
         var pending = new CompletableFuture<InteractionHook>();
         var first = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -238,7 +239,7 @@ class HandlerTest {
         pending.complete(first);
         verify(next, timeout(5000)).editOriginal("Successfully configured");
         verify(first).editOriginal("Successfully configured");
-        var restarted = new GuildSettingsManager(file);
+        var restarted = openSettings();
         assertEquals(GuildSettings.parse("❤️"), restarted.getSettings(1));
         assertEquals(GuildSettings.parse("🔥"), restarted.getSettings(2));
     }
