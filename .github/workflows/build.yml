@@ -25,3 +25,15 @@ jobs:
           java-version: '24'
           cache: gradle
       - run: ./gradlew clean build
+      - name: Verify Docker Compose build and storage
+        env:
+          BOT_TOKEN: ci-placeholder
+        run: |
+          docker compose config --quiet
+          docker compose build bot
+          docker compose run --rm --entrypoint sh bot -ec '
+            test "$(id -u)" = 10001
+            test -s /app/bot.jar
+            test "$SETTINGS_DB_PATH" = /data/settings.db
+            touch /data/volume-check /app/logs/write-check'
+          docker compose run --rm --entrypoint sh bot -ec 'test -f /data/volume-check'

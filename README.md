@@ -26,6 +26,27 @@ Build from source to use SQLite. The published 1.0.1 release predates SQLite sup
 Use Docker with Linux x86-64 containers. The image includes Java 25 and runs
 as UID 10001. No inbound ports are required.
 
+### Run from source with Docker Compose
+
+From the repository root, copy [.env.example](.env.example) to `.env` and
+set `BOT_TOKEN`. Compose builds the JAR inside Docker using JDK 24.
+Stop any existing instance using the same volume before starting this one.
+
+```bash
+docker compose up -d --build
+docker compose logs -f bot
+```
+
+Compose passes only `BOT_TOKEN` from the shell or `.env`. The image stores
+SQLite at `/data/settings.db` on the existing or newly created
+`reactionsbot-data` volume. Local `SETTINGS_DB_PATH` overrides do not apply.
+The bot restarts unless manually stopped. Docker rotates console logs at
+10 MB and keeps up to three files. Application file logs rotate separately.
+
+Run `docker compose up -d --build` after source updates. Use
+`docker compose down` to remove the container and keep the data.
+Avoid `docker compose down -v` because it removes the database volume.
+
 ### Pull the public image
 
 The [GHCR package](https://github.com/TheOldSailor521/ReactionsBot/pkgs/container/reactionsbot)
@@ -116,8 +137,9 @@ replacing the database.
 
 ## Verification
 
-GitHub Actions runs `./gradlew clean build` on pull requests and pushes to
-`main`. Tests run without a Discord token. Open the local reports after a build.
+GitHub Actions runs `./gradlew clean build` and checks Compose on pull requests
+and pushes to `main`, `develop`, `release/**` and `hotfix/**`. Tests run without
+a Discord token. Open the local reports after a build.
 
 - JUnit results — `build/reports/tests/test/index.html`
 - JaCoCo coverage — `build/reports/jacoco/test/html/index.html`
