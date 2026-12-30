@@ -9,6 +9,9 @@ from [release 1.0.1](https://github.com/TheOldSailor521/ReactionsBot/releases/ta
 or [deploy with Docker](#deploy-with-docker). The source code and release
 downloads are public.
 
+The current source uses SQLite. Release 1.0.1 still uses JSON. Build from
+source to use SQLite until a new release is published.
+
 ## Set up Discord
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
@@ -84,7 +87,8 @@ You can also set the variables in the process environment.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `BOT_TOKEN` | Yes | Discord bot token. Startup stops if it is missing or blank. |
-| `SETTINGS_FILE_PATH` | No | Defaults to `settings.json` in the working directory. Use an absolute path for persistent storage. |
+| `SETTINGS_DB_PATH` | No | SQLite file, default `settings.db` beside the legacy JSON. Use an absolute path for persistent storage. |
+| `SETTINGS_FILE_PATH` | No | Legacy JSON import source, default `settings.json` in the working directory. |
 
 | Task | Linux / macOS | Windows PowerShell |
 | --- | --- | --- |
@@ -104,9 +108,18 @@ A member with **Manage Server** can run `/configure reaction:👍`. Supply a
 single Unicode emoji, such as ❤️ or 👩🏽‍💻. Custom Discord emoji are unsupported.
 The new reaction applies to subsequent messages across that server.
 
-The bot creates the settings file and parent directories on first start.
-To preconfigure servers, copy [settings.json.example](settings.json.example)
-to the configured path before starting. Replace the sample key with the server ID.
+## SQLite storage and upgrade from JSON
+
+Stop the old bot and back up the JSON file. Keep the existing
+`SETTINGS_FILE_PATH` and working directory or reuse the same Docker volume.
+On first start the bot creates the database and imports valid server reactions
+in one transaction. For example, `/data/settings.json` maps to
+`/data/settings.db` and `custom.json` maps to `custom.db`. For names without
+the `.json` suffix, the bot appends `.db`. Set `SETTINGS_DB_PATH` to override
+the destination. Use separate files for the database and JSON.
+
+To preconfigure a new database, copy [settings.json.example](settings.json.example)
+to the legacy path before first start. Replace the sample key with the server ID.
 
 ```json
 {
@@ -116,10 +129,11 @@ to the configured path before starting. Replace the sample key with the server I
 }
 ```
 
-Stop the bot before editing the file manually. It loads settings at startup.
-An invalid entry is logged and preserved on disk while the server uses the
-default reaction. If the file cannot be parsed as a JSON object, startup stops
-and the file stays intact.
+Missing JSON produces an empty database. Malformed JSON stops initialization.
+Fix it and restart to retry. Invalid entries are logged and skipped. The
+original file stays intact, including any extra fields. Once initialized,
+the database ignores subsequent JSON changes. Use `/configure` to update
+reactions. Stop the bot before backing up or replacing the SQLite database.
 
 ## Verification
 
