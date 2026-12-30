@@ -6,13 +6,11 @@ import static org.mockito.Mockito.*;
 import com.danilkarnovich.discordbot.repository.GuildSettingsRepository;
 import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Map;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
-import org.json.JSONException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,40 +38,36 @@ class GuildSettingsManagerTest {
     }
 
     @Test
-    void isolatesInvalidEntriesAndPreservesThemOnSave() throws IOException {
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, """
-{"1":{"reaction":"👍"},"2":{"reaction":"bad"},"3":null,"x":{},"4":{"reaction":42}}
-""");
+    void skipsInvalidStoredReactionAndAllowsCorrection() throws Exception {
+        openSettings().save(1, GuildSettings.parse("👍"));
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO guild_settings (guild_id, reaction) VALUES (2, 'bad')");
+        }
         var manager = openSettings();
         assertEquals(GuildSettings.parse("👍"), manager.getSettings(1));
-        for (long id : new long[] {2, 3, 4}) assertEquals(GuildSettings.parse("🤡"), manager.getSettings(id));
-        manager.save(1, GuildSettings.parse("❤️"));
-        assertTrue(Files.readString(file).contains("bad"));
-        manager.save(2, GuildSettings.parse("👍"));
-        assertEquals(GuildSettings.parse("👍"), openSettings().getSettings(2));
+        assertEquals(GuildSettings.parse("🤡"), manager.getSettings(2));
+        manager.save(2, GuildSettings.parse("❤️"));
+        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(2));
     }
 
     @TempDir
     Path directory;
 
-    private Path file;
     private Path database;
 
     private GuildSettingsManager openSettings() {
-        return new GuildSettingsManager(new SqliteGuildSettingsRepository(database, file));
+        return new GuildSettingsManager(new SqliteGuildSettingsRepository(database));
     }
 
     @BeforeEach
     void configureStorage() {
         database = directory.resolve("data/settings.db");
-        file = directory.resolve("data/settings.json");
     }
 
     @Test
-    void createsDatabaseWithoutCreatingLegacyJson() throws Exception {
+    void createsEmptyDatabase() throws Exception {
         openSettings();
-        assertFalse(Files.exists(file));
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
                 var statement = connection.createStatement();
                 var rows = statement.executeQuery("SELECT count(*) FROM guild_settings")) {
@@ -90,38 +84,11 @@ class GuildSettingsManagerTest {
     }
 
     @Test
-    void usesDefaultReactionWhenStoredGuildHasNoReaction() throws IOException {
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, "{\"42\": {}}");
-
-        assertEquals("🤡", openSettings().getSettings(42).reaction().getName());
-    }
-
-    @Test
     void restoresUnicodeReactionAfterRestart() throws IOException {
         GuildSettings settings = new GuildSettings(Emoji.fromUnicode("👩🏽‍💻"));
         openSettings().save(42, settings);
 
         assertEquals(settings, openSettings().getSettings(42));
-    }
-
-    @Test
-    void importsOnlyOnceAndLeavesOriginalJsonIntact() throws IOException {
-        Files.createDirectories(file.getParent());
-        String original = """
-                {
-                    "1": {"reaction":"👍", "extra":{"flags":[true, null, 3]}},
-                    "2": {"channel":"general", "options":null}
-                }
-                """;
-        Files.writeString(file, original);
-        var manager = openSettings();
-        manager.save(1, GuildSettings.parse("❤️"));
-
-        assertEquals(original, Files.readString(file));
-        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(1));
-        Files.writeString(file, "{");
-        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(1));
     }
 
     @Test
@@ -136,19 +103,6 @@ class GuildSettingsManagerTest {
         GuildSettingsManager restarted = openSettings();
         assertEquals(first, restarted.getSettings(1));
         assertEquals(second, restarted.getSettings(2));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"{", "{\"1\":{}} {\"2\":{}}", "{} garbage"})
-    void rejectsMalformedJsonWithoutOverwritingIt(String contents) throws IOException {
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, contents);
-
-        var error = assertThrows(IllegalStateException.class, () -> openSettings());
-        assertInstanceOf(JSONException.class, error.getCause());
-        assertEquals(contents, Files.readString(file));
-        Files.writeString(file, "{\"1\":{\"reaction\":\"👍\"}}");
-        assertEquals(GuildSettings.parse("👍"), openSettings().getSettings(1));
     }
 
     @Test
@@ -167,11 +121,6 @@ class GuildSettingsManagerTest {
         assertInstanceOf(SQLException.class, error.getCause());
         assertEquals(previous, manager.getSettings(42));
         assertEquals(previous, openSettings().getSettings(42));
-    }
-
-    @Test
-    void rejectsOverlappingPaths() {
-        assertThrows(IllegalArgumentException.class, () -> new SqliteGuildSettingsRepository(file, file));
     }
 
     @Test

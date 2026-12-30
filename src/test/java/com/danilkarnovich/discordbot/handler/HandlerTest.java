@@ -24,8 +24,7 @@ class HandlerTest {
     Path temp;
 
     private GuildSettingsManager openSettings() {
-        return new GuildSettingsManager(
-                new SqliteGuildSettingsRepository(temp.resolve("settings.db"), temp.resolve("settings.json")));
+        return new GuildSettingsManager(new SqliteGuildSettingsRepository(temp.resolve("settings.db")));
     }
 
     @Test

@@ -9,8 +9,7 @@ from [release 1.0.1](https://github.com/TheOldSailor521/ReactionsBot/releases/ta
 or [deploy with Docker](#deploy-with-docker). The source code and release
 downloads are public.
 
-The current source uses SQLite. Release 1.0.1 still uses JSON. Build from
-source to use SQLite until a new release is published.
+Build from source to use SQLite. The published 1.0.1 release predates SQLite support.
 
 ## Set up Discord
 
@@ -45,7 +44,7 @@ your Discord bot token. Never commit this file.
 
 ```bash
 docker run -d --name reactionsbot --restart unless-stopped \
-  --env-file .env -e SETTINGS_FILE_PATH=/data/settings.json \
+  --env-file .env \
   -v reactionsbot-data:/data "$IMAGE"
 docker logs -f reactionsbot
 ```
@@ -87,8 +86,7 @@ You can also set the variables in the process environment.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `BOT_TOKEN` | Yes | Discord bot token. Startup stops if it is missing or blank. |
-| `SETTINGS_DB_PATH` | No | SQLite file, default `settings.db` beside the legacy JSON. Use an absolute path for persistent storage. |
-| `SETTINGS_FILE_PATH` | No | Legacy JSON import source, default `settings.json` in the working directory. |
+| `SETTINGS_DB_PATH` | No | SQLite file, default `settings.db` in the working directory. Use an absolute path for persistent storage. |
 
 | Task | Linux / macOS | Windows PowerShell |
 | --- | --- | --- |
@@ -108,32 +106,13 @@ A member with **Manage Server** can run `/configure reaction:👍`. Supply a
 single Unicode emoji, such as ❤️ or 👩🏽‍💻. Custom Discord emoji are unsupported.
 The new reaction applies to subsequent messages across that server.
 
-## SQLite storage and upgrade from JSON
+## SQLite storage
 
-Stop the old bot and back up the JSON file. Keep the existing
-`SETTINGS_FILE_PATH` and working directory or reuse the same Docker volume.
-On first start the bot creates the database and imports valid server reactions
-in one transaction. For example, `/data/settings.json` maps to
-`/data/settings.db` and `custom.json` maps to `custom.db`. For names without
-the `.json` suffix, the bot appends `.db`. Set `SETTINGS_DB_PATH` to override
-the destination. Use separate files for the database and JSON.
-
-To preconfigure a new database, copy [settings.json.example](settings.json.example)
-to the legacy path before first start. Replace the sample key with the server ID.
-
-```json
-{
-    "123456789012345678": {
-        "reaction": "👍"
-    }
-}
-```
-
-Missing JSON produces an empty database. Malformed JSON stops initialization.
-Fix it and restart to retry. Invalid entries are logged and skipped. The
-original file stays intact, including any extra fields. Once initialized,
-the database ignores subsequent JSON changes. Use `/configure` to update
-reactions. Stop the bot before backing up or replacing the SQLite database.
+The bot creates the database and parent directories on first start.
+The default path is `settings.db` locally and `/data/settings.db` in Docker.
+Keep the database on the mounted volume when overriding `SETTINGS_DB_PATH`.
+Use `/configure` to update reactions. Stop the bot before backing up or
+replacing the database.
 
 ## Verification
 

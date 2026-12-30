@@ -17,7 +17,6 @@ dependencies {
     implementation("net.fellbaum:jemoji:2.1.0")
     implementation("ch.qos.logback:logback-classic:1.6.10")
     implementation("io.github.cdimascio:dotenv-java:3.3.0")
-    implementation("org.json:json:20261213")
     runtimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")
 
     testImplementation("org.mockito:mockito-core:5.20.0")

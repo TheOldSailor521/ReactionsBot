@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.util.HashMap;
 import java.util.Map;
-import org.json.JSONException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,25 +19,21 @@ public final class SqliteGuildSettingsRepository implements GuildSettingsReposit
 
     private final String url;
 
-    public SqliteGuildSettingsRepository(Path file, Path legacy) {
+    public SqliteGuildSettingsRepository(Path file) {
         Path database = file.toAbsolutePath().normalize();
         url = "jdbc:sqlite:" + database;
         try {
-            if (database.equals(legacy.toAbsolutePath().normalize())
-                    || (Files.exists(database) && Files.exists(legacy) && Files.isSameFile(database, legacy))) {
-                throw new IllegalArgumentException("SQLite and legacy JSON paths must be different");
-            }
             Files.createDirectories(database.getParent());
             try (Connection connection = DriverManager.getConnection(url)) {
-                initialize(connection, legacy);
+                initialize(connection);
             }
             LOGGER.info("Using SQLite database {}", database);
-        } catch (IOException | SQLException | JSONException e) {
+        } catch (IOException | SQLException e) {
             throw new IllegalStateException("Cannot initialize settings in " + database, e);
         }
     }
 
-    private static void initialize(Connection connection, Path legacy) throws SQLException, IOException {
+    private static void initialize(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             try (ResultSet version = statement.executeQuery("PRAGMA user_version")) {
                 version.next();
@@ -46,7 +41,6 @@ public final class SqliteGuildSettingsRepository implements GuildSettingsReposit
                 if (schema == 1) return;
                 if (schema != 0) throw new SQLException("Unsupported settings schema " + schema);
             }
-            // Commit the migration marker together with the schema and all imported rows.
             connection.setAutoCommit(false);
             try {
                 statement.executeUpdate("""
@@ -55,14 +49,9 @@ public final class SqliteGuildSettingsRepository implements GuildSettingsReposit
                             reaction TEXT NOT NULL
                         )
                         """);
-                try (PreparedStatement insert = connection.prepareStatement(UPSERT)) {
-                    for (var entry : LegacySettings.read(legacy).entrySet()) {
-                        upsert(insert, entry.getKey(), entry.getValue());
-                    }
-                }
                 statement.executeUpdate("PRAGMA user_version = 1");
                 connection.commit();
-            } catch (SQLException | IOException | RuntimeException e) {
+            } catch (SQLException | RuntimeException e) {
                 connection.rollback();
                 throw e;
             }
@@ -94,15 +83,11 @@ public final class SqliteGuildSettingsRepository implements GuildSettingsReposit
         if (guildId <= 0) throw new IllegalArgumentException("Invalid guild ID");
         try (Connection connection = DriverManager.getConnection(url);
                 PreparedStatement statement = connection.prepareStatement(UPSERT)) {
-            upsert(statement, guildId, updated);
+            statement.setLong(1, guildId);
+            statement.setString(2, updated.reaction().getName());
+            statement.executeUpdate();
         } catch (SQLException e) {
             throw new IOException("Cannot save settings for guild " + guildId, e);
         }
-    }
-
-    private static void upsert(PreparedStatement statement, long guildId, GuildSettings settings) throws SQLException {
-        statement.setLong(1, guildId);
-        statement.setString(2, settings.reaction().getName());
-        statement.executeUpdate();
     }
 }
