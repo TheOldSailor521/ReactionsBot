@@ -7,14 +7,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class GuildSettingsManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger(GuildSettingsManager.class);
+public final class GuildSettingsService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuildSettingsService.class);
     private static final GuildSettings DEFAULT_SETTINGS = GuildSettings.parse("🤡");
 
     private final GuildSettingsRepository repository;
     private final Map<Long, GuildSettings> settingsByGuildId;
 
-    public GuildSettingsManager(GuildSettingsRepository repository) {
+    public GuildSettingsService(GuildSettingsRepository repository) {
         this.repository = repository;
         try {
             settingsByGuildId = new ConcurrentHashMap<>(repository.findAll());
@@ -29,6 +29,7 @@ public class GuildSettingsManager {
     }
 
     public synchronized void save(long guildId, GuildSettings updated) throws IOException {
+        if (guildId <= 0) throw new IllegalArgumentException("Invalid guild ID");
         repository.save(guildId, updated);
         settingsByGuildId.put(guildId, updated);
     }

@@ -1,7 +1,7 @@
 package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
-import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import com.danilkarnovich.discordbot.settings.GuildSettingsService;
 import java.util.function.Consumer;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
@@ -17,10 +17,10 @@ import org.slf4j.LoggerFactory;
 public class MessageHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(MessageHandler.class);
 
-    private final GuildSettingsManager settingsManager;
+    private final GuildSettingsService settingsService;
 
-    public MessageHandler(GuildSettingsManager settingsManager) {
-        this.settingsManager = settingsManager;
+    public MessageHandler(GuildSettingsService settingsService) {
+        this.settingsService = settingsService;
     }
 
     @Override
@@ -36,7 +36,7 @@ public class MessageHandler extends ListenerAdapter {
 
         Guild guild = event.getGuild();
         Message message = event.getMessage();
-        GuildSettings settings = settingsManager.getSettings(guild.getIdLong());
+        GuildSettings settings = settingsService.getSettings(guild.getIdLong());
         Emoji reaction = settings.reaction();
 
         Consumer<Throwable> failed = error ->

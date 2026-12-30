@@ -1,0 +1,94 @@
+package com.danilkarnovich.discordbot.settings;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class GuildSettingsIntegrationTest {
+    @Test
+    void skipsInvalidStoredReactionAndAllowsCorrection() throws Exception {
+        openSettings().save(1, GuildSettings.parse("👍"));
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO guild_settings (guild_id, reaction) VALUES (2, 'bad')");
+        }
+        var service = openSettings();
+        assertEquals(GuildSettings.parse("👍"), service.getSettings(1));
+        assertEquals(GuildSettings.parse("🤡"), service.getSettings(2));
+        service.save(2, GuildSettings.parse("❤️"));
+        assertEquals(GuildSettings.parse("❤️"), openSettings().getSettings(2));
+    }
+
+    @TempDir
+    Path directory;
+
+    private Path database;
+
+    private GuildSettingsService openSettings() {
+        return new GuildSettingsService(new SqliteGuildSettingsRepository(database));
+    }
+
+    @BeforeEach
+    void configureStorage() {
+        database = directory.resolve("data/settings.db");
+    }
+
+    @Test
+    void createsEmptyDatabase() throws Exception {
+        openSettings();
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+                var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT count(*) FROM guild_settings")) {
+            assertTrue(rows.next());
+            assertEquals(0, rows.getInt(1));
+        }
+    }
+
+    @Test
+    void restoresUnicodeReactionAfterRestart() throws IOException {
+        GuildSettings settings = new GuildSettings(Emoji.fromUnicode("👩🏽‍💻"));
+        openSettings().save(42, settings);
+
+        assertEquals(settings, openSettings().getSettings(42));
+    }
+
+    @Test
+    void updatingOneGuildPreservesOtherGuilds() throws IOException {
+        GuildSettingsService service = openSettings();
+        GuildSettings first = new GuildSettings(Emoji.fromUnicode("👍"));
+        GuildSettings second = new GuildSettings(Emoji.fromUnicode("❤️"));
+        service.save(1, second);
+        service.save(2, second);
+        service.save(1, first);
+
+        GuildSettingsService restarted = openSettings();
+        assertEquals(first, restarted.getSettings(1));
+        assertEquals(second, restarted.getSettings(2));
+    }
+
+    @Test
+    void failedSaveKeepsPreviousReactionInMemoryAndOnDisk() throws Exception {
+        var service = openSettings();
+        var previous = GuildSettings.parse("👍");
+        service.save(42, previous);
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TRIGGER reject_update BEFORE UPDATE ON guild_settings
+                    BEGIN SELECT RAISE(ABORT, 'write rejected'); END
+                    """);
+        }
+        var error = assertThrows(IOException.class, () -> service.save(42, GuildSettings.parse("❤️")));
+        assertInstanceOf(SQLException.class, error.getCause());
+        assertEquals(previous, service.getSettings(42));
+        assertEquals(previous, openSettings().getSettings(42));
+    }
+}

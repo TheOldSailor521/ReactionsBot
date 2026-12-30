@@ -23,16 +23,16 @@ class HandlerTest {
     @TempDir
     Path temp;
 
-    private GuildSettingsManager openSettings() {
-        return new GuildSettingsManager(new SqliteGuildSettingsRepository(temp.resolve("settings.db")));
+    private GuildSettingsService openSettings() {
+        return new GuildSettingsService(new SqliteGuildSettingsRepository(temp.resolve("settings.db")));
     }
 
     @Test
     void filtersMessagesAndUsesGuildReaction() throws Exception {
-        var manager = openSettings();
+        var service = openSettings();
         var settings = GuildSettings.parse("👍");
-        manager.save(1, settings);
-        var handler = new MessageHandler(manager);
+        service.save(1, settings);
+        var handler = new MessageHandler(service);
         var event = mock(MessageReceivedEvent.class, RETURNS_DEEP_STUBS);
         handler.onMessageReceived(event);
         verify(event, never()).getAuthor();
@@ -51,13 +51,13 @@ class HandlerTest {
 
     @Test
     void failedReactionDoesNotPreventReactingToTheNextMessage() {
-        var manager = openSettings();
-        var handler = new MessageHandler(manager);
+        var service = openSettings();
+        var handler = new MessageHandler(service);
         var event = mock(MessageReceivedEvent.class, RETURNS_DEEP_STUBS);
         when(event.isFromGuild()).thenReturn(true);
         when(event.getGuild().getIdLong()).thenReturn(1L);
         var message = event.getMessage();
-        var emoji = manager.getSettings(1).reaction();
+        var emoji = service.getSettings(1).reaction();
         var action = message.addReaction(emoji);
         ArgumentCaptor<Consumer<Throwable>> failure = ArgumentCaptor.captor();
 
@@ -89,58 +89,58 @@ class HandlerTest {
 
     @Test
     void ignoresOtherCommands() {
-        var manager = mock(GuildSettingsManager.class);
+        var service = mock(GuildSettingsService.class);
         var event = mock(SlashCommandInteractionEvent.class);
         when(event.getName()).thenReturn("help");
 
-        new CommandHandler(manager).onSlashCommandInteraction(event);
+        new CommandHandler(service).onSlashCommandInteraction(event);
 
         verify(event).getName();
         verifyNoMoreInteractions(event);
-        verifyNoInteractions(manager);
+        verifyNoInteractions(service);
     }
 
     @Test
     void rejectsConfigureOutsideGuild() {
-        var manager = mock(GuildSettingsManager.class);
+        var service = mock(GuildSettingsService.class);
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
         when(event.getGuild()).thenReturn(null);
 
-        new CommandHandler(manager).onSlashCommandInteraction(event);
+        new CommandHandler(service).onSlashCommandInteraction(event);
 
         verify(event).reply(contains("only available in a server"));
         verify(event, never()).deferReply();
-        verifyNoInteractions(manager);
+        verifyNoInteractions(service);
     }
 
     @Test
     void failedValidationReplyDoesNotStartSaving() {
-        var manager = mock(GuildSettingsManager.class);
+        var service = mock(GuildSettingsService.class);
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
         when(event.getMember()).thenReturn(null);
         when(event.reply(anyString())).thenThrow(new IllegalStateException("Cannot reply"));
 
-        new CommandHandler(manager).onSlashCommandInteraction(event);
+        new CommandHandler(service).onSlashCommandInteraction(event);
 
         verify(event).reply(contains("Manage Server"));
         verify(event, never()).deferReply();
-        verifyNoInteractions(manager);
+        verifyNoInteractions(service);
     }
 
     @Test
     void rejectsConfigureWithoutMember() {
-        var manager = mock(GuildSettingsManager.class);
+        var service = mock(GuildSettingsService.class);
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
         when(event.getMember()).thenReturn(null);
 
-        new CommandHandler(manager).onSlashCommandInteraction(event);
+        new CommandHandler(service).onSlashCommandInteraction(event);
 
         verify(event).reply(contains("Manage Server"));
         verify(event, never()).deferReply();
-        verifyNoInteractions(manager);
+        verifyNoInteractions(service);
     }
 
     @Test
@@ -163,18 +163,18 @@ class HandlerTest {
 
     @Test
     void reportsSaveFailureToDiscord() throws IOException {
-        var manager = mock(GuildSettingsManager.class);
-        doThrow(new IOException("Disk full")).when(manager).save(1, GuildSettings.parse("👍"));
+        var service = mock(GuildSettingsService.class);
+        doThrow(new IOException("Disk full")).when(service).save(1, GuildSettings.parse("👍"));
         var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
-        new CommandHandler(manager).onSlashCommandInteraction(command("👍", CompletableFuture.completedFuture(hook)));
+        new CommandHandler(service).onSlashCommandInteraction(command("👍", CompletableFuture.completedFuture(hook)));
         verify(hook, timeout(5000)).editOriginal("Could not save settings. Please try again later.");
         verify(hook, never()).editOriginal("Successfully configured");
     }
 
     @Test
     void checksPermissionsAndInputBeforeSaving() {
-        var manager = mock(GuildSettingsManager.class);
-        var handler = new CommandHandler(manager);
+        var service = mock(GuildSettingsService.class);
+        var handler = new CommandHandler(service);
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
         handler.onSlashCommandInteraction(event);
@@ -184,13 +184,13 @@ class HandlerTest {
         handler.onSlashCommandInteraction(event);
         verify(event).reply(contains("Unicode emoji"));
         verify(event, never()).deferReply();
-        verifyNoInteractions(manager);
+        verifyNoInteractions(service);
     }
 
     @Test
     void savesInArrivalOrderWhenDiscordAcknowledgesSecondCommandFirst() {
-        var manager = openSettings();
-        var handler = new CommandHandler(manager);
+        var service = openSettings();
+        var handler = new CommandHandler(service);
         var first = new CompletableFuture<InteractionHook>();
         var second = new CompletableFuture<InteractionHook>();
         var firstHook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -199,7 +199,7 @@ class HandlerTest {
         handler.onSlashCommandInteraction(command("❤️", second));
 
         second.complete(secondHook);
-        assertEquals(GuildSettings.parse("🤡"), manager.getSettings(1));
+        assertEquals(GuildSettings.parse("🤡"), service.getSettings(1));
         first.complete(firstHook);
         verify(secondHook, timeout(5000)).editOriginal("Successfully configured");
         verify(firstHook).editOriginal("Successfully configured");
@@ -208,21 +208,21 @@ class HandlerTest {
 
     @Test
     void failedAcknowledgmentDoesNotBlockNextCommand() {
-        var manager = openSettings();
-        var handler = new CommandHandler(manager);
+        var service = openSettings();
+        var handler = new CommandHandler(service);
         var first = new CompletableFuture<InteractionHook>();
         var hook = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
         handler.onSlashCommandInteraction(command("👍", first));
         handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(hook)));
         first.completeExceptionally(new IllegalStateException("Acknowledgment failed"));
         verify(hook, timeout(5000)).editOriginal("Successfully configured");
-        assertEquals(GuildSettings.parse("❤️"), manager.getSettings(1));
+        assertEquals(GuildSettings.parse("❤️"), service.getSettings(1));
     }
 
     @Test
     void pendingAcknowledgmentBlocksOnlyItsOwnGuild() {
-        var manager = openSettings();
-        var handler = new CommandHandler(manager);
+        var service = openSettings();
+        var handler = new CommandHandler(service);
         var pending = new CompletableFuture<InteractionHook>();
         var first = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
         var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -234,8 +234,8 @@ class HandlerTest {
 
         verify(other, timeout(5000)).editOriginal("Successfully configured");
         verifyNoInteractions(next);
-        assertEquals(GuildSettings.parse("🤡"), manager.getSettings(1));
-        assertEquals(GuildSettings.parse("🔥"), manager.getSettings(2));
+        assertEquals(GuildSettings.parse("🤡"), service.getSettings(1));
+        assertEquals(GuildSettings.parse("🔥"), service.getSettings(2));
 
         pending.complete(first);
         verify(next, timeout(5000)).editOriginal("Successfully configured");
@@ -247,8 +247,8 @@ class HandlerTest {
 
     @Test
     void synchronousAcknowledgmentFailureSkipsSaveAndAllowsNextCommand() throws IOException {
-        var manager = mock(GuildSettingsManager.class);
-        var handler = new CommandHandler(manager);
+        var service = mock(GuildSettingsService.class);
+        var handler = new CommandHandler(service);
         var event = command("👍", new CompletableFuture<>());
         when(event.deferReply().submit()).thenThrow(new IllegalStateException("Cannot acknowledge"));
         var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -257,14 +257,14 @@ class HandlerTest {
         handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
 
         verify(next, timeout(5000)).editOriginal("Successfully configured");
-        verify(manager).save(1, GuildSettings.parse("❤️"));
-        verifyNoMoreInteractions(manager);
+        verify(service).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(service);
     }
 
     @Test
     void synchronousReplyFailureDoesNotRetrySaveOrBlockQueuedCommand() throws IOException {
-        var manager = mock(GuildSettingsManager.class);
-        var handler = new CommandHandler(manager);
+        var service = mock(GuildSettingsService.class);
+        var handler = new CommandHandler(service);
         var pending = new CompletableFuture<InteractionHook>();
         var first = mock(InteractionHook.class);
         when(first.editOriginal("Successfully configured")).thenThrow(new IllegalStateException("Cannot reply"));
@@ -277,19 +277,19 @@ class HandlerTest {
         verify(next, timeout(5000)).editOriginal("Successfully configured");
         verify(first).editOriginal("Successfully configured");
         verifyNoMoreInteractions(first);
-        verify(manager).save(1, GuildSettings.parse("👍"));
-        verify(manager).save(1, GuildSettings.parse("❤️"));
-        verifyNoMoreInteractions(manager);
+        verify(service).save(1, GuildSettings.parse("👍"));
+        verify(service).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(service);
     }
 
     @Test
     void unexpectedSaveExceptionDoesNotBlockQueuedCommand() throws IOException {
-        var manager = mock(GuildSettingsManager.class);
-        var handler = new CommandHandler(manager);
+        var service = mock(GuildSettingsService.class);
+        var handler = new CommandHandler(service);
         var pending = new CompletableFuture<InteractionHook>();
         var first = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
         var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
-        doThrow(new IllegalStateException("Unexpected failure")).when(manager).save(1, GuildSettings.parse("👍"));
+        doThrow(new IllegalStateException("Unexpected failure")).when(service).save(1, GuildSettings.parse("👍"));
 
         handler.onSlashCommandInteraction(command("👍", pending));
         handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
@@ -298,15 +298,15 @@ class HandlerTest {
         verify(next, timeout(5000)).editOriginal("Successfully configured");
         verify(first).editOriginal("Could not save settings. Please try again later.");
         verify(first, never()).editOriginal("Successfully configured");
-        var order = inOrder(manager);
-        order.verify(manager).save(1, GuildSettings.parse("👍"));
-        order.verify(manager).save(1, GuildSettings.parse("❤️"));
+        var order = inOrder(service);
+        order.verify(service).save(1, GuildSettings.parse("👍"));
+        order.verify(service).save(1, GuildSettings.parse("❤️"));
     }
 
     @Test
     void cancelledMiddleCommandIsSkippedWithoutLosingEarlierOrLaterSaves() throws IOException {
-        var manager = mock(GuildSettingsManager.class);
-        var handler = new CommandHandler(manager);
+        var service = mock(GuildSettingsService.class);
+        var handler = new CommandHandler(service);
         var pending = new CompletableFuture<InteractionHook>();
         var cancelled = new CompletableFuture<InteractionHook>();
         var last = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
@@ -318,10 +318,10 @@ class HandlerTest {
         pending.complete(mock(InteractionHook.class, RETURNS_DEEP_STUBS));
 
         verify(last, timeout(5000)).editOriginal("Successfully configured");
-        var order = inOrder(manager);
-        order.verify(manager).save(1, GuildSettings.parse("👍"));
-        order.verify(manager).save(1, GuildSettings.parse("❤️"));
-        verifyNoMoreInteractions(manager);
+        var order = inOrder(service);
+        order.verify(service).save(1, GuildSettings.parse("👍"));
+        order.verify(service).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(service);
     }
 
     private SlashCommandInteractionEvent command(String emoji, CompletableFuture<InteractionHook> acknowledgment) {

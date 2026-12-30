@@ -3,7 +3,7 @@ package com.danilkarnovich.discordbot;
 import com.danilkarnovich.discordbot.handler.CommandHandler;
 import com.danilkarnovich.discordbot.handler.MessageHandler;
 import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
-import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import com.danilkarnovich.discordbot.settings.GuildSettingsService;
 import io.github.cdimascio.dotenv.Dotenv;
 import java.nio.file.Path;
 import net.dv8tion.jda.api.JDA;
@@ -22,11 +22,11 @@ public class Main {
         String database = dotenv.get("SETTINGS_DB_PATH", "");
         Path file = Path.of(database.isBlank() ? "settings.db" : database);
         var repository = new SqliteGuildSettingsRepository(file);
-        var settingsManager = new GuildSettingsManager(repository);
+        var settingsService = new GuildSettingsService(repository);
 
         JDA jda = JDABuilder.createDefault(token, GatewayIntent.GUILD_MESSAGES)
                 .setActivity(Activity.watching("Your Messages"))
-                .addEventListeners(new MessageHandler(settingsManager), new CommandHandler(settingsManager))
+                .addEventListeners(new MessageHandler(settingsService), new CommandHandler(settingsService))
                 .build();
 
         registerCommands(jda);

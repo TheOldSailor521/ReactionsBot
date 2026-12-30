@@ -1,7 +1,7 @@
 package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
-import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
+import com.danilkarnovich.discordbot.settings.GuildSettingsService;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,12 +26,12 @@ public class CommandHandler extends ListenerAdapter {
     private static final String CONFIGURE_COMMAND = "configure";
     private static final String REACTION_OPTION = "reaction";
 
-    private final GuildSettingsManager settingsManager;
+    private final GuildSettingsService settingsService;
 
     private final ConcurrentHashMap<Long, CompletableFuture<Void>> pending = new ConcurrentHashMap<>();
 
-    public CommandHandler(GuildSettingsManager settingsManager) {
-        this.settingsManager = settingsManager;
+    public CommandHandler(GuildSettingsService settingsService) {
+        this.settingsService = settingsService;
     }
 
     public static SlashCommandData configureCommand() {
@@ -115,7 +115,7 @@ public class CommandHandler extends ListenerAdapter {
     private void save(long guildId, GuildSettings updated, InteractionHook hook) {
         String response;
         try {
-            settingsManager.save(guildId, updated);
+            settingsService.save(guildId, updated);
             LOGGER.info("Saved settings for guild {}", guildId);
             response = "Successfully configured";
         } catch (IOException | RuntimeException e) {
