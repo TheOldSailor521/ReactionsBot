@@ -1,15 +1,16 @@
 package com.danilkarnovich.discordbot.settings;
 
-import java.io.IOException;
-import java.nio.file.*;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONParserConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class GuildSettingsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(GuildSettingsManager.class);

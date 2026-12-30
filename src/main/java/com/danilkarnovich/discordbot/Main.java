@@ -4,13 +4,14 @@ import com.danilkarnovich.discordbot.handler.CommandHandler;
 import com.danilkarnovich.discordbot.handler.MessageHandler;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
 import io.github.cdimascio.dotenv.Dotenv;
-import java.nio.file.Path;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.nio.file.Path;
 
 public class Main {
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);

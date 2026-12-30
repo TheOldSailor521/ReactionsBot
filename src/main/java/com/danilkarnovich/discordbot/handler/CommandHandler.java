@@ -2,9 +2,6 @@ package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
-import java.io.IOException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
@@ -20,6 +17,10 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CommandHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandHandler.class);

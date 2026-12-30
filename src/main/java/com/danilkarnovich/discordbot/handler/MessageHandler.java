@@ -2,7 +2,6 @@ package com.danilkarnovich.discordbot.handler;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.danilkarnovich.discordbot.settings.GuildSettingsManager;
-import java.util.function.Consumer;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
@@ -13,6 +12,8 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.function.Consumer;
 
 public class MessageHandler extends ListenerAdapter {
     private static final Logger LOGGER = LoggerFactory.getLogger(MessageHandler.class);

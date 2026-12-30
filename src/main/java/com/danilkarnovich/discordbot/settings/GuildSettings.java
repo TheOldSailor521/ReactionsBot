@@ -9,8 +9,8 @@ public record GuildSettings(Emoji reaction) {
         if (reaction == null
                 || reaction.getType() != Emoji.Type.UNICODE
                 || EmojiManager.getEmoji(reaction.getName())
-                        .filter(e -> e.getQualification() != Qualification.COMPONENT)
-                        .isEmpty()) {
+                .filter(e -> e.getQualification() != Qualification.COMPONENT)
+                .isEmpty()) {
             throw new IllegalArgumentException("Expected one Unicode emoji");
         }
     }
