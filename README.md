@@ -4,12 +4,15 @@ ReactionsBot adds one emoji to each new Discord server message from a human.
 Each server has its own reaction. The default is 🤡. The bot ignores direct
 messages and messages from bots.
 
-Download the [standalone JAR](https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar)
-from [release 1.0.1](https://github.com/TheOldSailor521/ReactionsBot/releases/tag/1.0.1)
+Download the [standalone JAR](https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.1.0/ReactionsBot-1.1.0-all.jar)
+from [release 1.1.0](https://github.com/TheOldSailor521/ReactionsBot/releases/tag/1.1.0)
 or [deploy with Docker](#deploy-with-docker). The source code and release
 downloads are public.
 
-Build from source to use SQLite. The published 1.0.1 release predates SQLite support.
+**Upgrading from 1.0.1** — Version 1.1.0 stores reactions in SQLite. Existing
+JSON settings are not imported. Back up your old settings before upgrading
+and run `/configure` for each server that needs a custom reaction. Servers
+without a saved reaction use 🤡. Keep the same Docker volume for future updates.
 
 ## Set up Discord
 
@@ -53,7 +56,7 @@ The [GHCR package](https://github.com/TheOldSailor521/ReactionsBot/pkgs/containe
 is public. No GitHub account or Docker login is required. Run in Bash:
 
 ```bash
-IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.0.1
+IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.1.0
 docker pull "$IMAGE"
 ```
 
@@ -85,12 +88,12 @@ the Dockerfile and JAR from the same release. No GitHub login or local JDK
 is required.
 
 ```bash
-git clone --depth 1 --branch 1.0.1 https://github.com/TheOldSailor521/ReactionsBot.git
+git clone --depth 1 --branch 1.1.0 https://github.com/TheOldSailor521/ReactionsBot.git
 cd ReactionsBot
 mkdir -p build/libs
-curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar \
-  -o build/libs/ReactionsBot-1.0.1-all.jar
-IMAGE=reactionsbot:1.0.1
+curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.1.0/ReactionsBot-1.1.0-all.jar \
+  -o build/libs/ReactionsBot-1.1.0-all.jar
+IMAGE=reactionsbot:1.1.0
 docker build -t "$IMAGE" .
 ```
 
@@ -118,7 +121,7 @@ You can also set the variables in the process environment.
 | Apply formatting | `./gradlew spotlessApply` | `.\gradlew.bat spotlessApply` |
 | Generate coverage | `./gradlew jacocoTestReport` | `.\gradlew.bat jacocoTestReport` |
 
-After building, run the bundled JAR with `java -jar build/libs/ReactionsBot-1.0.1-all.jar`.
+After building, run the bundled JAR with `java -jar build/libs/ReactionsBot-1.1.0-all.jar`.
 Use the version in `build/libs` if it differs. Logs go to the console and `logs/bot.log`.
 
 ## Configure a server
