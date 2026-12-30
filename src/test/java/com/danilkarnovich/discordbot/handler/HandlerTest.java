@@ -3,6 +3,7 @@ package com.danilkarnovich.discordbot.handler;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
 import com.danilkarnovich.discordbot.settings.*;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -23,7 +24,8 @@ class HandlerTest {
     Path temp;
 
     private GuildSettingsManager openSettings() {
-        return new GuildSettingsManager(temp.resolve("settings.db"), temp.resolve("settings.json"));
+        return new GuildSettingsManager(
+                new SqliteGuildSettingsRepository(temp.resolve("settings.db"), temp.resolve("settings.json")));
     }
 
     @Test

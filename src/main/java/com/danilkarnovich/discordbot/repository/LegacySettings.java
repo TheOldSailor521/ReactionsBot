@@ -1,5 +1,6 @@
-package com.danilkarnovich.discordbot.settings;
+package com.danilkarnovich.discordbot.repository;
 
+import com.danilkarnovich.discordbot.settings.GuildSettings;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

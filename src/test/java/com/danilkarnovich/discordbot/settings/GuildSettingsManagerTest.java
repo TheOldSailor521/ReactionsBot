@@ -1,12 +1,16 @@
 package com.danilkarnovich.discordbot.settings;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
+import com.danilkarnovich.discordbot.repository.GuildSettingsRepository;
+import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Map;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.json.JSONException;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +61,7 @@ class GuildSettingsManagerTest {
     private Path database;
 
     private GuildSettingsManager openSettings() {
-        return new GuildSettingsManager(database, file);
+        return new GuildSettingsManager(new SqliteGuildSettingsRepository(database, file));
     }
 
     @BeforeEach
@@ -167,7 +171,24 @@ class GuildSettingsManagerTest {
 
     @Test
     void rejectsOverlappingPaths() {
-        assertThrows(IllegalArgumentException.class, () -> new GuildSettingsManager(file, file));
+        assertThrows(IllegalArgumentException.class, () -> new SqliteGuildSettingsRepository(file, file));
+    }
+
+    @Test
+    void loadsOnceAndKeepsCachedSettingsWhenRepositoryFails() throws IOException {
+        var repository = mock(GuildSettingsRepository.class);
+        var previous = GuildSettings.parse("👍");
+        var updated = GuildSettings.parse("❤️");
+        when(repository.findAll()).thenReturn(Map.of(42L, previous));
+        doThrow(new IOException("Write failed")).when(repository).save(42, updated);
+
+        var manager = new GuildSettingsManager(repository);
+        assertEquals(previous, manager.getSettings(42));
+        assertThrows(IOException.class, () -> manager.save(42, updated));
+        assertEquals(previous, manager.getSettings(42));
+        verify(repository).findAll();
+        verify(repository).save(42, updated);
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
