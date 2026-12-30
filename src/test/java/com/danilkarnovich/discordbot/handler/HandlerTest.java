@@ -13,6 +13,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.exceptions.PermissionException;
 import net.dv8tion.jda.api.interactions.InteractionHook;
+import net.dv8tion.jda.api.interactions.commands.OptionType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -65,6 +66,61 @@ class HandlerTest {
         when(next.getGuild().getIdLong()).thenReturn(1L);
         handler.onMessageReceived(next);
         verify(next.getMessage()).addReaction(emoji);
+    }
+
+    @Test
+    void configureRequiresManageServerAndOneReactionString() {
+        var command = CommandHandler.configureCommand();
+        assertEquals("configure", command.getName());
+        assertEquals(
+                Permission.MANAGE_SERVER.getRawValue(),
+                command.getDefaultPermissions().getPermissionsRaw());
+        assertEquals(1, command.getOptions().size());
+        var option = command.getOptions().getFirst();
+        assertEquals("reaction", option.getName());
+        assertEquals(OptionType.STRING, option.getType());
+        assertTrue(option.isRequired());
+    }
+
+    @Test
+    void ignoresOtherCommands() {
+        var manager = mock(GuildSettingsManager.class);
+        var event = mock(SlashCommandInteractionEvent.class);
+        when(event.getName()).thenReturn("help");
+
+        new CommandHandler(manager).onSlashCommandInteraction(event);
+
+        verify(event).getName();
+        verifyNoMoreInteractions(event);
+        verifyNoInteractions(manager);
+    }
+
+    @Test
+    void rejectsConfigureOutsideGuild() {
+        var manager = mock(GuildSettingsManager.class);
+        var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
+        when(event.getName()).thenReturn("configure");
+        when(event.getGuild()).thenReturn(null);
+
+        new CommandHandler(manager).onSlashCommandInteraction(event);
+
+        verify(event).reply(contains("only available in a server"));
+        verify(event, never()).deferReply();
+        verifyNoInteractions(manager);
+    }
+
+    @Test
+    void rejectsConfigureWithoutMember() {
+        var manager = mock(GuildSettingsManager.class);
+        var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
+        when(event.getName()).thenReturn("configure");
+        when(event.getMember()).thenReturn(null);
+
+        new CommandHandler(manager).onSlashCommandInteraction(event);
+
+        verify(event).reply(contains("Manage Server"));
+        verify(event, never()).deferReply();
+        verifyNoInteractions(manager);
     }
 
     @Test
