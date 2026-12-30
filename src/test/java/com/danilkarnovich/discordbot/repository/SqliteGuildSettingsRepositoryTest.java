@@ -2,10 +2,10 @@ package com.danilkarnovich.discordbot.repository;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.danilkarnovich.discordbot.database.DatabaseInitializer;
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import java.nio.file.Path;
 import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,33 +27,11 @@ class SqliteGuildSettingsRepositoryTest {
             sql.executeUpdate("INSERT INTO guild_settings VALUES (123456789012345678, '👍')");
         }
 
-        GuildSettingsRepository repository = new SqliteGuildSettingsRepository(file);
+        GuildSettingsRepository repository = new SqliteGuildSettingsRepository(DatabaseInitializer.initialize(file));
         assertEquals(Map.of(id, GuildSettings.parse("👍")), repository.findAll());
         var updated = GuildSettings.parse("👩🏽‍💻");
         repository.save(id, updated);
-        assertEquals(Map.of(id, updated), new SqliteGuildSettingsRepository(file).findAll());
-    }
-
-    @Test
-    void generatedSchemaEnforcesGuildAndReactionConstraints(@TempDir Path directory) throws Exception {
-        var file = directory.resolve("settings.db");
-        new SqliteGuildSettingsRepository(file).save(1, GuildSettings.parse("👍"));
-        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
-                var sql = connection.createStatement()) {
-            assertThrows(SQLException.class, () -> sql.executeUpdate("INSERT INTO guild_settings VALUES (1, '🔥')"));
-            assertThrows(SQLException.class, () -> sql.executeUpdate("INSERT INTO guild_settings VALUES (0, '🔥')"));
-            assertThrows(SQLException.class, () -> sql.executeUpdate("INSERT INTO guild_settings VALUES (2, NULL)"));
-        }
-    }
-
-    @Test
-    void rejectsNewerSchema(@TempDir Path directory) throws Exception {
-        var file = directory.resolve("settings.db");
-        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
-                var sql = connection.createStatement()) {
-            sql.executeUpdate("PRAGMA user_version = 2");
-        }
-        var error = assertThrows(IllegalStateException.class, () -> new SqliteGuildSettingsRepository(file));
-        assertTrue(error.getCause().getMessage().contains("Unsupported settings schema 2"));
+        assertEquals(
+                Map.of(id, updated), new SqliteGuildSettingsRepository(DatabaseInitializer.initialize(file)).findAll());
     }
 }

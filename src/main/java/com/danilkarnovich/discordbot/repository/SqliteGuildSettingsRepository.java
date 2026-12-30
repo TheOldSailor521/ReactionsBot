@@ -2,48 +2,20 @@ package com.danilkarnovich.discordbot.repository;
 
 import com.danilkarnovich.discordbot.settings.GuildSettings;
 import com.j256.ormlite.dao.Dao;
-import com.j256.ormlite.dao.DaoManager;
-import com.j256.ormlite.jdbc.DataSourceConnectionSource;
 import com.j256.ormlite.misc.TransactionManager;
-import com.j256.ormlite.table.TableUtils;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.sqlite.SQLiteDataSource;
 
 public final class SqliteGuildSettingsRepository implements GuildSettingsRepository {
     private static final Logger LOGGER = LoggerFactory.getLogger(SqliteGuildSettingsRepository.class);
     private final Dao<GuildSettingsEntity, Long> dao;
 
-    public SqliteGuildSettingsRepository(Path file) {
-        Path database = file.toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(database.getParent());
-            var dataSource = new SQLiteDataSource();
-            dataSource.setUrl("jdbc:sqlite:" + database);
-            var source = new DataSourceConnectionSource(dataSource, dataSource.getUrl());
-            dao = DaoManager.createDao(source, GuildSettingsEntity.class);
-            initialize(source);
-            LOGGER.info("Using SQLite database {}", database);
-        } catch (IOException | SQLException e) {
-            throw new IllegalStateException("Cannot initialize settings in " + database, e);
-        }
-    }
-
-    private void initialize(DataSourceConnectionSource source) throws SQLException {
-        long version = dao.queryRawValue("PRAGMA user_version");
-        if (version == 1) return;
-        if (version != 0) throw new SQLException("Unsupported settings schema " + version);
-        TransactionManager.callInTransaction(source, () -> {
-            TableUtils.createTable(source, GuildSettingsEntity.class);
-            dao.executeRawNoArgs("PRAGMA user_version = 1");
-            return null;
-        });
+    public SqliteGuildSettingsRepository(Dao<GuildSettingsEntity, Long> dao) {
+        this.dao = dao;
     }
 
     @Override

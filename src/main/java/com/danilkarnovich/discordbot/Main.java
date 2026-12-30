@@ -1,5 +1,6 @@
 package com.danilkarnovich.discordbot;
 
+import com.danilkarnovich.discordbot.database.DatabaseInitializer;
 import com.danilkarnovich.discordbot.handler.CommandHandler;
 import com.danilkarnovich.discordbot.handler.MessageHandler;
 import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
@@ -21,7 +22,8 @@ public class Main {
         String token = requireToken(dotenv.get("BOT_TOKEN"));
         String database = dotenv.get("SETTINGS_DB_PATH", "");
         Path file = Path.of(database.isBlank() ? "settings.db" : database);
-        var repository = new SqliteGuildSettingsRepository(file);
+        var settingsDao = DatabaseInitializer.initialize(file);
+        var repository = new SqliteGuildSettingsRepository(settingsDao);
         var settingsService = new GuildSettingsService(repository);
 
         JDA jda = JDABuilder.createDefault(token, GatewayIntent.GUILD_MESSAGES)

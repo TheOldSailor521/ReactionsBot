@@ -4,7 +4,7 @@ import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.table.DatabaseTable;
 
 @DatabaseTable(tableName = "guild_settings")
-final class GuildSettingsEntity {
+public final class GuildSettingsEntity {
     @DatabaseField(columnName = "guild_id", id = true, columnDefinition = "INTEGER CHECK (guild_id > 0)")
     private long guildId;
 

@@ -2,6 +2,7 @@ package com.danilkarnovich.discordbot.settings;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.danilkarnovich.discordbot.database.DatabaseInitializer;
 import com.danilkarnovich.discordbot.repository.SqliteGuildSettingsRepository;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -33,7 +34,7 @@ class GuildSettingsIntegrationTest {
     private Path database;
 
     private GuildSettingsService openSettings() {
-        return new GuildSettingsService(new SqliteGuildSettingsRepository(database));
+        return new GuildSettingsService(new SqliteGuildSettingsRepository(DatabaseInitializer.initialize(database)));
     }
 
     @BeforeEach
