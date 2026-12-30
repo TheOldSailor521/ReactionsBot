@@ -201,10 +201,83 @@ class HandlerTest {
         assertEquals(GuildSettings.parse("❤️"), manager.getSettings(1));
     }
 
+    @Test
+    void pendingAcknowledgmentBlocksOnlyItsOwnGuild() {
+        var file = temp.resolve("settings.json");
+        var manager = new GuildSettingsManager(file);
+        var handler = new CommandHandler(manager);
+        var pending = new CompletableFuture<InteractionHook>();
+        var first = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        var other = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+
+        handler.onSlashCommandInteraction(command(1, "👍", pending));
+        handler.onSlashCommandInteraction(command(1, "❤️", CompletableFuture.completedFuture(next)));
+        handler.onSlashCommandInteraction(command(2, "🔥", CompletableFuture.completedFuture(other)));
+
+        verify(other, timeout(5000)).editOriginal("Successfully configured");
+        verifyNoInteractions(next);
+        assertEquals(GuildSettings.parse("🤡"), manager.getSettings(1));
+        assertEquals(GuildSettings.parse("🔥"), manager.getSettings(2));
+
+        pending.complete(first);
+        verify(next, timeout(5000)).editOriginal("Successfully configured");
+        verify(first).editOriginal("Successfully configured");
+        var restarted = new GuildSettingsManager(file);
+        assertEquals(GuildSettings.parse("❤️"), restarted.getSettings(1));
+        assertEquals(GuildSettings.parse("🔥"), restarted.getSettings(2));
+    }
+
+    @Test
+    void unexpectedSaveExceptionDoesNotBlockQueuedCommand() throws IOException {
+        var manager = mock(GuildSettingsManager.class);
+        var handler = new CommandHandler(manager);
+        var pending = new CompletableFuture<InteractionHook>();
+        var first = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+        doThrow(new IllegalStateException("Unexpected failure")).when(manager).save(1, GuildSettings.parse("👍"));
+
+        handler.onSlashCommandInteraction(command("👍", pending));
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
+        pending.complete(first);
+
+        verify(next, timeout(5000)).editOriginal("Successfully configured");
+        verify(first, never()).editOriginal("Successfully configured");
+        var order = inOrder(manager);
+        order.verify(manager).save(1, GuildSettings.parse("👍"));
+        order.verify(manager).save(1, GuildSettings.parse("❤️"));
+    }
+
+    @Test
+    void cancelledMiddleCommandIsSkippedWithoutLosingEarlierOrLaterSaves() throws IOException {
+        var manager = mock(GuildSettingsManager.class);
+        var handler = new CommandHandler(manager);
+        var pending = new CompletableFuture<InteractionHook>();
+        var cancelled = new CompletableFuture<InteractionHook>();
+        var last = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+
+        handler.onSlashCommandInteraction(command("👍", pending));
+        handler.onSlashCommandInteraction(command("🔥", cancelled));
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(last)));
+        cancelled.cancel(false);
+        pending.complete(mock(InteractionHook.class, RETURNS_DEEP_STUBS));
+
+        verify(last, timeout(5000)).editOriginal("Successfully configured");
+        var order = inOrder(manager);
+        order.verify(manager).save(1, GuildSettings.parse("👍"));
+        order.verify(manager).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(manager);
+    }
+
     private SlashCommandInteractionEvent command(String emoji, CompletableFuture<InteractionHook> acknowledgment) {
+        return command(1, emoji, acknowledgment);
+    }
+
+    private SlashCommandInteractionEvent command(
+            long guildId, String emoji, CompletableFuture<InteractionHook> acknowledgment) {
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
         when(event.getName()).thenReturn("configure");
-        when(event.getGuild().getIdLong()).thenReturn(1L);
+        when(event.getGuild().getIdLong()).thenReturn(guildId);
         when(event.getMember().hasPermission(Permission.MANAGE_SERVER)).thenReturn(true);
         when(event.getOption(eq("reaction"), eq(""), any())).thenReturn(emoji);
         when(event.deferReply().submit()).thenReturn(acknowledgment);
