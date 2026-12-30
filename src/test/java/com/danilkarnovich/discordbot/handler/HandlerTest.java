@@ -110,6 +110,21 @@ class HandlerTest {
     }
 
     @Test
+    void failedValidationReplyDoesNotStartSaving() {
+        var manager = mock(GuildSettingsManager.class);
+        var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
+        when(event.getName()).thenReturn("configure");
+        when(event.getMember()).thenReturn(null);
+        when(event.reply(anyString())).thenThrow(new IllegalStateException("Cannot reply"));
+
+        new CommandHandler(manager).onSlashCommandInteraction(event);
+
+        verify(event).reply(contains("Manage Server"));
+        verify(event, never()).deferReply();
+        verifyNoInteractions(manager);
+    }
+
+    @Test
     void rejectsConfigureWithoutMember() {
         var manager = mock(GuildSettingsManager.class);
         var event = mock(SlashCommandInteractionEvent.class, RETURNS_DEEP_STUBS);
@@ -229,6 +244,43 @@ class HandlerTest {
     }
 
     @Test
+    void synchronousAcknowledgmentFailureSkipsSaveAndAllowsNextCommand() throws IOException {
+        var manager = mock(GuildSettingsManager.class);
+        var handler = new CommandHandler(manager);
+        var event = command("👍", new CompletableFuture<>());
+        when(event.deferReply().submit()).thenThrow(new IllegalStateException("Cannot acknowledge"));
+        var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+
+        handler.onSlashCommandInteraction(event);
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
+
+        verify(next, timeout(5000)).editOriginal("Successfully configured");
+        verify(manager).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(manager);
+    }
+
+    @Test
+    void synchronousReplyFailureDoesNotRetrySaveOrBlockQueuedCommand() throws IOException {
+        var manager = mock(GuildSettingsManager.class);
+        var handler = new CommandHandler(manager);
+        var pending = new CompletableFuture<InteractionHook>();
+        var first = mock(InteractionHook.class);
+        when(first.editOriginal("Successfully configured")).thenThrow(new IllegalStateException("Cannot reply"));
+        var next = mock(InteractionHook.class, RETURNS_DEEP_STUBS);
+
+        handler.onSlashCommandInteraction(command("👍", pending));
+        handler.onSlashCommandInteraction(command("❤️", CompletableFuture.completedFuture(next)));
+        pending.complete(first);
+
+        verify(next, timeout(5000)).editOriginal("Successfully configured");
+        verify(first).editOriginal("Successfully configured");
+        verifyNoMoreInteractions(first);
+        verify(manager).save(1, GuildSettings.parse("👍"));
+        verify(manager).save(1, GuildSettings.parse("❤️"));
+        verifyNoMoreInteractions(manager);
+    }
+
+    @Test
     void unexpectedSaveExceptionDoesNotBlockQueuedCommand() throws IOException {
         var manager = mock(GuildSettingsManager.class);
         var handler = new CommandHandler(manager);
@@ -242,6 +294,7 @@ class HandlerTest {
         pending.complete(first);
 
         verify(next, timeout(5000)).editOriginal("Successfully configured");
+        verify(first).editOriginal("Could not save settings. Please try again later.");
         verify(first, never()).editOriginal("Successfully configured");
         var order = inOrder(manager);
         order.verify(manager).save(1, GuildSettings.parse("👍"));
