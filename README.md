@@ -4,10 +4,15 @@ ReactionsBot adds one emoji to each new Discord server message from a human.
 Each server has its own reaction. The default is 🤡. The bot ignores direct
 messages and messages from bots.
 
-Download the [standalone JAR](https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar)
-from [release 1.0.1](https://github.com/TheOldSailor521/ReactionsBot/releases/tag/1.0.1)
+Download the [standalone JAR](https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.1.0/ReactionsBot-1.1.0-all.jar)
+from [release 1.1.0](https://github.com/TheOldSailor521/ReactionsBot/releases/tag/1.1.0)
 or [deploy with Docker](#deploy-with-docker). The source code and release
 downloads are public.
+
+**Upgrading from 1.0.1** — Version 1.1.0 stores reactions in SQLite. Existing
+JSON settings are not imported. Back up your old settings before upgrading
+and run `/configure` for each server that needs a custom reaction. Servers
+without a saved reaction use 🤡. Keep the same Docker volume for future updates.
 
 ## Set up Discord
 
@@ -24,13 +29,34 @@ downloads are public.
 Use Docker with Linux x86-64 containers. The image includes Java 25 and runs
 as UID 10001. No inbound ports are required.
 
+### Run from source with Docker Compose
+
+From the repository root, copy [.env.example](.env.example) to `.env` and
+set `BOT_TOKEN`. Compose builds the JAR inside Docker using JDK 24.
+Stop any existing instance using the same volume before starting this one.
+
+```bash
+docker compose up -d --build
+docker compose logs -f bot
+```
+
+Compose passes only `BOT_TOKEN` from the shell or `.env`. The image stores
+SQLite at `/data/settings.db` on the existing or newly created
+`reactionsbot-data` volume. Local `SETTINGS_DB_PATH` overrides do not apply.
+The bot restarts unless manually stopped. Docker rotates console logs at
+10 MB and keeps up to three files. Application file logs rotate separately.
+
+Run `docker compose up -d --build` after source updates. Use
+`docker compose down` to remove the container and keep the data.
+Avoid `docker compose down -v` because it removes the database volume.
+
 ### Pull the public image
 
 The [GHCR package](https://github.com/TheOldSailor521/ReactionsBot/pkgs/container/reactionsbot)
 is public. No GitHub account or Docker login is required. Run in Bash:
 
 ```bash
-IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.0.1
+IMAGE=ghcr.io/theoldsailor521/reactionsbot:1.1.0
 docker pull "$IMAGE"
 ```
 
@@ -42,7 +68,7 @@ your Discord bot token. Never commit this file.
 
 ```bash
 docker run -d --name reactionsbot --restart unless-stopped \
-  --env-file .env -e SETTINGS_FILE_PATH=/data/settings.json \
+  --env-file .env \
   -v reactionsbot-data:/data "$IMAGE"
 docker logs -f reactionsbot
 ```
@@ -62,12 +88,12 @@ the Dockerfile and JAR from the same release. No GitHub login or local JDK
 is required.
 
 ```bash
-git clone --depth 1 --branch 1.0.1 https://github.com/TheOldSailor521/ReactionsBot.git
+git clone --depth 1 --branch 1.1.0 https://github.com/TheOldSailor521/ReactionsBot.git
 cd ReactionsBot
 mkdir -p build/libs
-curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.0.1/ReactionsBot-1.0.1-all.jar \
-  -o build/libs/ReactionsBot-1.0.1-all.jar
-IMAGE=reactionsbot:1.0.1
+curl -fL https://github.com/TheOldSailor521/ReactionsBot/releases/download/1.1.0/ReactionsBot-1.1.0-all.jar \
+  -o build/libs/ReactionsBot-1.1.0-all.jar
+IMAGE=reactionsbot:1.1.0
 docker build -t "$IMAGE" .
 ```
 
@@ -84,7 +110,7 @@ You can also set the variables in the process environment.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `BOT_TOKEN` | Yes | Discord bot token. Startup stops if it is missing or blank. |
-| `SETTINGS_FILE_PATH` | No | Defaults to `settings.json` in the working directory. Use an absolute path for persistent storage. |
+| `SETTINGS_DB_PATH` | No | SQLite file, default `settings.db` in the working directory. Use an absolute path for persistent storage. |
 
 | Task | Linux / macOS | Windows PowerShell |
 | --- | --- | --- |
@@ -95,7 +121,7 @@ You can also set the variables in the process environment.
 | Apply formatting | `./gradlew spotlessApply` | `.\gradlew.bat spotlessApply` |
 | Generate coverage | `./gradlew jacocoTestReport` | `.\gradlew.bat jacocoTestReport` |
 
-After building, run the bundled JAR with `java -jar build/libs/ReactionsBot-1.0.1-all.jar`.
+After building, run the bundled JAR with `java -jar build/libs/ReactionsBot-1.1.0-all.jar`.
 Use the version in `build/libs` if it differs. Logs go to the console and `logs/bot.log`.
 
 ## Configure a server
@@ -104,27 +130,19 @@ A member with **Manage Server** can run `/configure reaction:👍`. Supply a
 single Unicode emoji, such as ❤️ or 👩🏽‍💻. Custom Discord emoji are unsupported.
 The new reaction applies to subsequent messages across that server.
 
-The bot creates the settings file and parent directories on first start.
-To preconfigure servers, copy [settings.json.example](settings.json.example)
-to the configured path before starting. Replace the sample key with the server ID.
+## SQLite storage
 
-```json
-{
-    "123456789012345678": {
-        "reaction": "👍"
-    }
-}
-```
-
-Stop the bot before editing the file manually. It loads settings at startup.
-An invalid entry is logged and preserved on disk while the server uses the
-default reaction. If the file cannot be parsed as a JSON object, startup stops
-and the file stays intact.
+The bot creates the database and parent directories on first start.
+The default path is `settings.db` locally and `/data/settings.db` in Docker.
+Keep the database on the mounted volume when overriding `SETTINGS_DB_PATH`.
+Use `/configure` to update reactions. Stop the bot before backing up or
+replacing the database.
 
 ## Verification
 
-GitHub Actions runs `./gradlew clean build` on pull requests and pushes to
-`main`. Tests run without a Discord token. Open the local reports after a build.
+GitHub Actions runs `./gradlew clean build` and checks Compose on pull requests
+and pushes to `main`, `develop`, `release/**` and `hotfix/**`. Tests run without
+a Discord token. Open the local reports after a build.
 
 - JUnit results — `build/reports/tests/test/index.html`
 - JaCoCo coverage — `build/reports/jacoco/test/html/index.html`

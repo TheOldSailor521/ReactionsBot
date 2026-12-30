@@ -1,4 +1,16 @@
 **
+!settings.gradle.kts
+!build.gradle.kts
+!gradle/
+gradle/*
+!gradle/wrapper/
+gradle/wrapper/*
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!src/
+src/*
+!src/main/
+!src/main/**
 !build/
 build/*
 !build/libs/
