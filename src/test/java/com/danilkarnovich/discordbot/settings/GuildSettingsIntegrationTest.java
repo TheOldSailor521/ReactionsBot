@@ -8,12 +8,89 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 class GuildSettingsIntegrationTest {
+    @Test
+    void concurrentWritesToDifferentGuildsSurviveRestart() throws Exception {
+        var service = openSettings();
+        var first = GuildSettings.parse("👍");
+        var second = GuildSettings.parse("❤️");
+        saveTogether(service, 1, first, 2, second);
+
+        var restarted = openSettings();
+        assertEquals(first, service.getSettings(1));
+        assertEquals(second, service.getSettings(2));
+        assertEquals(first, restarted.getSettings(1));
+        assertEquals(second, restarted.getSettings(2));
+    }
+
+    @Test
+    void concurrentUpdatesToOneGuildKeepCacheAndDatabaseInSync() throws Exception {
+        var service = openSettings();
+        service.save(42, GuildSettings.parse("🔥"));
+        var first = GuildSettings.parse("👍");
+        var second = GuildSettings.parse("❤️");
+        saveTogether(service, 42, first, 42, second);
+
+        var cached = service.getSettings(42);
+        assertTrue(Set.of(first, second).contains(cached));
+        assertEquals(cached, openSettings().getSettings(42));
+    }
+
+    private static void saveTogether(
+            GuildSettingsService service, long id1, GuildSettings first, long id2, GuildSettings second)
+            throws Exception {
+        var start = new CyclicBarrier(2);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                service.save(id1, first);
+                return null;
+            });
+            var b = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                service.save(id2, second);
+                return null;
+            });
+            a.get(15, TimeUnit.SECONDS);
+            b.get(15, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void lockedDatabasePreservesCachedAndStoredReactionUntilRetry() throws Exception {
+        var service = openSettings();
+        var previous = GuildSettings.parse("👍");
+        var updated = GuildSettings.parse("❤️");
+        service.save(42, previous);
+        try (var writer = DriverManager.getConnection("jdbc:sqlite:" + database);
+                var sql = writer.createStatement()) {
+            sql.execute("BEGIN IMMEDIATE");
+            var error = assertThrows(IOException.class, () -> service.save(42, updated));
+            Throwable cause = error;
+            while (cause.getCause() != null) cause = cause.getCause();
+            assertEquals(
+                    SQLiteErrorCode.SQLITE_BUSY,
+                    assertInstanceOf(SQLiteException.class, cause).getResultCode());
+            assertEquals(previous, service.getSettings(42));
+            sql.execute("ROLLBACK");
+        }
+        assertEquals(previous, openSettings().getSettings(42));
+        service.save(42, updated);
+        assertEquals(updated, service.getSettings(42));
+        assertEquals(updated, openSettings().getSettings(42));
+    }
+
     @Test
     void skipsInvalidStoredReactionAndAllowsCorrection() throws Exception {
         openSettings().save(1, GuildSettings.parse("👍"));
